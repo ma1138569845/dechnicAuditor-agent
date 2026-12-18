@@ -50,8 +50,7 @@ import logging
 import os
 import asyncio
 import datetime
-from typing import Dict, Any, List, Optional
-from tools.openrouter_client import get_async_client as _get_openrouter_client, check_api_key as check_openrouter_api_key
+from typing import Any, Optional
 from agent.auxiliary_client import extract_content_or_reasoning
 from tools.debug_helpers import DebugSession
 import sys
@@ -87,7 +86,32 @@ Responses from models:"""
 _debug = DebugSession("moa_tools", env_var="MOA_TOOLS_DEBUG")
 
 
-def _construct_aggregator_prompt(system_prompt: str, responses: List[str]) -> str:
+def check_openrouter_api_key() -> bool:
+    """Return True when an OpenRouter credential is available.
+
+    Upstream removed tools.openrouter_client. This keeps the fork MoA tool
+    importable and scope-aware: multiplexed profile secrets stay authoritative,
+    while an unscoped probe may use the process environment.
+    """
+    from agent.secret_scope import UnscopedSecretError, get_secret
+
+    try:
+        return bool(get_secret("OPENROUTER_API_KEY"))
+    except UnscopedSecretError:
+        return bool(os.getenv("OPENROUTER_API_KEY"))
+
+
+async def _get_openrouter_client():
+    """Resolve the configured async client for an OpenRouter MoA call."""
+    from agent.auxiliary_client import resolve_provider_client
+
+    client, _model = resolve_provider_client("openrouter", async_mode=True)
+    if client is None:
+        raise ValueError("OPENROUTER_API_KEY environment variable not set")
+    return client
+
+
+def _construct_aggregator_prompt(system_prompt: str, responses: list[str]) -> str:
     """
     Construct the final system prompt for the aggregator including all model responses.
     
@@ -144,7 +168,7 @@ async def _run_reference_model_safe(
             if not model.lower().startswith('gpt-'):
                 api_params["temperature"] = temperature
             
-            response = await _get_openrouter_client().chat.completions.create(**api_params)
+            response = await (await _get_openrouter_client()).chat.completions.create(**api_params)
             
             content = extract_content_or_reasoning(response)
             if not content:
@@ -182,7 +206,7 @@ async def _run_aggregator_model(
     system_prompt: str,
     user_prompt: str,
     temperature: float = AGGREGATOR_TEMPERATURE,
-    max_tokens: int = None
+    max_tokens: int | None = None
 ) -> str:
     """
     Run the aggregator model to synthesize the final response.
@@ -219,14 +243,14 @@ async def _run_aggregator_model(
     if not AGGREGATOR_MODEL.lower().startswith('gpt-'):
         api_params["temperature"] = temperature
 
-    response = await _get_openrouter_client().chat.completions.create(**api_params)
+    response = await (await _get_openrouter_client()).chat.completions.create(**api_params)
 
     content = extract_content_or_reasoning(response)
 
     # Retry once on empty content (reasoning-only response)
     if not content:
         logger.warning("Aggregator returned empty content, retrying once")
-        response = await _get_openrouter_client().chat.completions.create(**api_params)
+        response = await (await _get_openrouter_client()).chat.completions.create(**api_params)
         content = extract_content_or_reasoning(response)
 
     logger.info("Aggregation complete (%s characters)", len(content))
@@ -235,7 +259,7 @@ async def _run_aggregator_model(
 
 async def mixture_of_agents_tool(
     user_prompt: str,
-    reference_models: Optional[List[str]] = None,
+    reference_models: Optional[list[str]] = None,
     aggregator_model: Optional[str] = None
 ) -> str:
     """
@@ -383,7 +407,7 @@ async def mixture_of_agents_tool(
         return json.dumps(result, indent=2, ensure_ascii=False)
         
     except Exception as e:
-        error_msg = f"Error in MoA processing: {str(e)}"
+        error_msg = f"Error in MoA processing: {e!s}"
         logger.error("%s", error_msg, exc_info=True)
         
         # Calculate processing time even for errors
@@ -420,7 +444,7 @@ def check_moa_requirements() -> bool:
 
 
 
-def get_moa_configuration() -> Dict[str, Any]:
+def get_moa_configuration() -> dict[str, Any]:
     """
     Get the current MoA configuration settings.
     
@@ -478,7 +502,7 @@ if __name__ == "__main__":
     print("\nBasic usage:")
     print("  from mixture_of_agents_tool import mixture_of_agents_tool")
     print("  import asyncio")
-    print("")
+    print()
     print("  async def main():")
     print("      result = await mixture_of_agents_tool(")
     print("          user_prompt='Solve this complex mathematical proof...'")

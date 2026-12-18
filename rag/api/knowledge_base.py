@@ -36,7 +36,7 @@ import traceback
 import unicodedata
 import uuid
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -482,7 +482,7 @@ def _get_db() -> sqlite3.Connection:
 
 
 def _now_iso() -> str:
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _new_id() -> str:
@@ -2103,7 +2103,7 @@ def _doc_category(file_name: str) -> str:
         from tools.energy_audit.institution_classifier import classify_institution
         cat, _spec = classify_institution(file_name or "")
         return cat or "未分类"
-    except Exception:  # noqa: BLE001  分类器不可用时不阻断摘要
+    except Exception:  # 分类器不可用时不阻断摘要
         return "未分类"
 
 
@@ -3215,8 +3215,9 @@ def _run_wiki_curation(kb_id: str, page_paths: list[str], job_id: str, folder_id
         from run_agent import AIAgent
 
         try:
-            from hermes_state import SessionDB
-            session_db = SessionDB()
+            from persistence_assembly import open_persistence, profile_scope
+
+            session_db = open_persistence(profile_scope())
         except Exception:
             session_db = None
 
@@ -3248,6 +3249,7 @@ def _run_wiki_curation(kb_id: str, page_paths: list[str], job_id: str, folder_id
         runtime = resolve_runtime_provider(requested=None, target_model=cfg_model or None)
 
         toolsets_list = sorted(_get_platform_tools(cfg, "cli"))
+        fallback_chain = get_fallback_chain(cfg)
         agent = AIAgent(
             api_key=runtime.get("api_key"),
             base_url=runtime.get("base_url"),
@@ -3259,7 +3261,7 @@ def _run_wiki_curation(kb_id: str, page_paths: list[str], job_id: str, folder_id
             platform="webui",
             session_db=session_db,
             credential_pool=runtime.get("credential_pool"),
-            fallback_model=get_fallback_chain(cfg) or None,
+            fallback_model=fallback_chain[0] if fallback_chain else None,
         )
         agent.suppress_status_output = True
         agent.stream_delta_callback = None
@@ -3676,7 +3678,6 @@ def _run_vectorization_job(job_id: str, kb_id: str, doc_id: str):
         target = _resolve_path(kb_id, doc["file_path"], must_exist=True)
         kb = get_knowledge_base(kb_id)
         collection = kb["qdrant_collection"]
-        kb_type = kb["kb_type"]
         chunking_config = kb.get("chunking_config") or {}
 
         # ★按 kb_id 分路（不再按 kb_type）：见 _REPORT_KB_IDS 处的修复说明。
@@ -3713,7 +3714,7 @@ def _run_vectorization_job(job_id: str, kb_id: str, doc_id: str):
             ch.setdefault("file_type", Path(doc["file_name"]).suffix.lower().lstrip("."))
 
         def _progress_cb(done, total):
-            _update_job(job_id, chunks_done=done, progress=int(round(done * 100 / total)) if total else 0)
+            _update_job(job_id, chunks_done=done, progress=round(done * 100 / total) if total else 0)
 
         embed_and_store(chunks, collection, progress_callback=_progress_cb)
 
@@ -3868,7 +3869,7 @@ def list_vectorization_jobs(kb_id: str, status: str | None = None) -> list[dict]
 
 def rebuild_knowledge_base(kb_id: str, targets: list[str] | None = None) -> dict:
     """Rebuild vector index (and optionally graph/wiki) for a KB."""
-    kb = get_knowledge_base(kb_id)
+    get_knowledge_base(kb_id)
     db = _get_db()
     rows = db.execute(
         "SELECT id FROM knowledge_documents WHERE kb_id = ?", (kb_id,)
@@ -4530,7 +4531,7 @@ def search_knowledge_v2(
     doc_id: str | None = None,
     score_threshold: float | None = None,
 ) -> dict:
-    kb = get_knowledge_base(kb_id)
+    get_knowledge_base(kb_id)
     try:
         if mode == "vector":
             result = _search_qdrant_for_kb(
@@ -5081,9 +5082,9 @@ def _sync_disk_to_db(kb_id: str, delete_orphans: bool = False) -> dict:
 
     folder_paths = set(folder_map.keys())
     if folder_paths:
+        placeholders = ",".join("?" * len(folder_paths))
         db.execute(
-            "DELETE FROM knowledge_folders WHERE kb_id = ? AND path != '' AND path NOT IN (%s)"
-            % ",".join("?" * len(folder_paths)),
+            f"DELETE FROM knowledge_folders WHERE kb_id = ? AND path != '' AND path NOT IN ({placeholders})",
             (kb_id, *folder_paths),
         )
 

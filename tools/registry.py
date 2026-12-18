@@ -123,6 +123,13 @@ _TOOL_MODULES: tuple[str, ...] = (
     "tools.video_generation_tool",
     "tools.vision_tools",
     "tools.web_tools",
+    # FORK: custom tools. Upstream discovery only imports this list.
+    "tools.energy_audit_imitate_tool",
+    "tools.energy_audit_rag_tool",
+    "tools.energy_audit_tool",
+    "tools.mixture_of_agents_tool",
+    "tools.office_cli_tool",
+    "tools.office_editor_tool",
 )
 
 
