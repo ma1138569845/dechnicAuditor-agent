@@ -7,6 +7,8 @@ import { type AppendMessage, ExportedMessageRepository } from '@assistant-ui/rea
 // mode (titlebar -webkit-app-region:drag swallowing clicks on *stuck* sticky
 // bubbles) is not reproducible in jsdom — see USER_BUBBLE_BASE_CLASS's no-drag
 // carve-out in thread.tsx.
+// bubbles) is not reproducible in jsdom — see `userBubbleDragClass`, which
+// carves the bubble out only in a secondary window's floating titlebar strip.
 import { AssistantRuntimeProvider, type ThreadMessage, useExternalStoreRuntime } from '@assistant-ui/react'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'

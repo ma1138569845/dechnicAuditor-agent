@@ -140,7 +140,7 @@ def test_classic_slash_routes_days_to_health_audit(monkeypatch):
 @pytest.mark.asyncio
 async def test_gateway_health_audit_runs_with_legacy_gate_off(monkeypatch):
     from gateway.slash_commands import GatewaySlashCommandsMixin
-    from tools import write_approval as wa
+    from approval import write_approval as wa
 
     class Event:
         def get_command_args(self):

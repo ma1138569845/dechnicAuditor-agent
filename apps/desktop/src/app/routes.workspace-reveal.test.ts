@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * A full page (Capabilities/Messaging/Artifacts/a contributed route) renders
  * INSIDE the `workspace` pane, so navigating to one has to front that pane —
@@ -21,6 +22,7 @@ import {
   CAPABILITIES_ROUTE,
   CRON_ROUTE,
   KNOWLEDGE_ROUTE,
+  CONNECTIONS_ROUTE,
   MESSAGING_ROUTE,
   navigateToWorkspacePage,
   NEW_CHAT_ROUTE,
@@ -92,6 +94,8 @@ describe('classification of targets carrying a query', () => {
     [`${KNOWLEDGE_ROUTE}?tab=search`, 'knowledge'],
     [`${KNOWLEDGE_ROUTE}/kb-1`, 'knowledge'],
     [`${KNOWLEDGE_ROUTE}/kb-1?tab=wiki`, 'knowledge'],
+    [`${CONNECTIONS_ROUTE}?tab=connectors`, 'connections'],
+    [`${CONNECTIONS_ROUTE}?tab=messaging`, 'connections'],
     [`${SETTINGS_ROUTE}?tab=keys`, 'settings']
   ])('%s is not a session route', (to, view) => {
     expect(routeSessionId(to)).toBeNull()
@@ -109,6 +113,13 @@ describe('syncWorkspaceRoute', () => {
 
   it('fronts on a page route reached with a query', () => {
     syncWorkspaceRoute(`${CAPABILITIES_ROUTE}?tab=connectors`)
+
+    expect($workspaceIsPage.get()).toBe(true)
+    expect(fronted()).toBe(true)
+  })
+
+  it('fronts on the new Connections page too', () => {
+    syncWorkspaceRoute(`${CONNECTIONS_ROUTE}?tab=messaging`)
 
     expect($workspaceIsPage.get()).toBe(true)
     expect(fronted()).toBe(true)

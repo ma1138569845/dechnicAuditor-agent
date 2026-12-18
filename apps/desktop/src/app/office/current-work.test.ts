@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { CronJob } from '@/types/hermes'
+import type { CronJob } from '@/types/cron'
 
 import { resolveCurrentWork } from './current-work'
 

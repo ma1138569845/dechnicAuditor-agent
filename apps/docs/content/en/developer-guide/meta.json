@@ -1,0 +1,15 @@
+{
+  "title": "Developer Guide",
+  "pages": [
+    "contributing",
+    "worktree-ui-dev",
+    "desktop-rig",
+    "energy-audit-agent-flowchart",
+    "energy-audit-architecture",
+    "onlyoffice-integration",
+    "(architecture)",
+    "(extending)",
+    "(internals)",
+    "(packaging-releases)"
+  ]
+}

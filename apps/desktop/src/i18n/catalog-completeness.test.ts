@@ -65,6 +65,19 @@ it.each(BUNDLED_LOCALES)('%s resolves every skill proposal runtime key', locale 
   }
 })
 
+it.each(BUNDLED_LOCALES)('%s shows a reset time only when one is known', locale => {
+  const copy = TRANSLATIONS[locale].freePlanLimit
+  const time = new Intl.DateTimeFormat(locale, { timeStyle: 'short', timeZone: 'UTC' }).format(0)
+
+  for (const format of [copy.body, copy.status]) {
+    expect(format(time)).toContain(time)
+    expect(format(null)).not.toMatch(/null|undefined|\{time\}|·\s*$/)
+    expect(format(null)).not.toContain(time)
+    expect(format(null).trim()).not.toBe('')
+  }
+  expect(copy.sendsAt(time)).toContain(time)
+})
+
 describe.each(COMPLETE_LOCALES)('%s desktop catalog', locale => {
   const catalog = catalogLeaves(locale)
 

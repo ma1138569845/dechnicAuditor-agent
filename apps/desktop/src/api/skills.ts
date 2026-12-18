@@ -1,10 +1,6 @@
 import { normalizeSkillProposalDetail, normalizeSkillProposalList } from '@/app/capabilities/skills/proposal-data'
 import type {
   OfficialSkillInfo,
-  SkillHubPreview,
-  SkillHubScanResult,
-  SkillHubSearchResponse,
-  SkillHubSourcesResponse,
   SkillInfo,
   SkillProposalDecision,
   SkillProposalDetail,
@@ -12,6 +8,7 @@ import type {
   StarmapGraph
 } from '@/types/hermes'
 import type { ActionResponse } from '@/types/hermes'
+import type { SkillHubPreview, SkillHubScanResult, SkillHubSearchResponse, SkillHubSourcesResponse } from '@/types/skill-hub'
 
 import { capabilityScoped, hermesApi, type ProfileScope, profileScoped } from './client'
 
@@ -165,6 +162,21 @@ export function getOfficialSkills(profile?: ProfileScope): Promise<{ skills: Off
   return window.hermesDesktop.api<{ skills: OfficialSkillInfo[] }>({
     ...capabilityScoped(profile),
     path: '/api/skills/hub/official'
+  })
+}
+
+export interface SkillHubUpdate {
+  name: string
+  identifier: string
+  source: string
+}
+
+/** Hub skills with a newer upstream version (`hermes skills check`). Slow: fetches every source. */
+export function getSkillHubUpdates(profile?: ProfileScope): Promise<{ updates: SkillHubUpdate[] }> {
+  return window.hermesDesktop.api<{ updates: SkillHubUpdate[] }>({
+    ...capabilityScoped(profile),
+    path: '/api/skills/hub/updates',
+    timeoutMs: 120_000
   })
 }
 

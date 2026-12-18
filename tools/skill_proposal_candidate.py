@@ -269,7 +269,7 @@ def _simulate_patch(state: Path, operation: Mapping[str, Any]) -> str | None:
     old_string, new_string = operation.get("old_string"), operation.get("new_string")
     if not isinstance(old_string, str) or not isinstance(new_string, str):
         return "not_staged"
-    from tools.fuzzy_match import fuzzy_find_and_replace
+    from tools.builtin.files.fuzzy import fuzzy_find_and_replace
 
     original = target.read_text(encoding="utf-8-sig")
     updated, match_count, _strategy, match_error = fuzzy_find_and_replace(

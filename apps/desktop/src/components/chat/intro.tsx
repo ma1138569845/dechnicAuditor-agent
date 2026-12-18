@@ -4,6 +4,7 @@ import { type Locale, useI18n } from '@/i18n'
 import { capitalize, normalize } from '@/lib/text'
 
 import introCopyJsonl from './intro-copy.jsonl?raw'
+import { Wing } from './wing'
 
 type IntroCopy = {
   headline: string
@@ -258,6 +259,7 @@ export function Intro({ personality, seed }: IntroProps) {
           </span>
           <span aria-hidden="true">{WORDMARK}</span>
         </p>
+        <Wing className="mb-3" />
 
         <p className="m-0 text-center leading-normal tracking-tight">{body}</p>
       </div>

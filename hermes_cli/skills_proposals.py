@@ -7,7 +7,7 @@ import time
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from tools import write_approval as wa
+from approval import write_approval as wa
 from tools.skill_proposal_service import approve_skill_proposal, reject_skill_proposal
 from tools.skill_proposals import (
     get_skill_proposal,

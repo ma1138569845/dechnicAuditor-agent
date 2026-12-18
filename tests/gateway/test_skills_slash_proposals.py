@@ -1,7 +1,7 @@
 import time
 
 from hermes_cli.write_approval_commands import handle_pending_subcommand
-from tools import write_approval as wa
+from approval import write_approval as wa
 from tools.skill_intent import SkillWriteIntent, SkillWriteIntentContext
 from tools.skill_proposal_service import submit_skill_proposal
 

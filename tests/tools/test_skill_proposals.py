@@ -4,7 +4,8 @@ from dataclasses import replace
 
 import pytest
 
-from tools import skill_learning_config, write_approval
+from approval import write_approval
+from tools import skill_learning_config
 from tools.skill_proposals import (
     claim_skill_proposal,
     create_skill_proposal,

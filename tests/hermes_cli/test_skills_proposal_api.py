@@ -153,7 +153,7 @@ def test_v2_reject_requires_the_review_hash(tmp_path, monkeypatch):
 def test_v1_can_be_read_and_rejected_but_never_approved(
     tmp_path, monkeypatch
 ):
-    from tools import write_approval as wa
+    from approval import write_approval as wa
 
     monkeypatch.setenv("HERMES_HOME", str(tmp_path))
     legacy = wa.stage_write(

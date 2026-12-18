@@ -173,7 +173,7 @@ def test_prune_command_moves_expired_v2_and_keeps_v1_and_recent_history(
 def test_v1_records_are_visible_but_cannot_use_v2_approve(
     tmp_path, monkeypatch, capsys
 ):
-    from tools import write_approval as wa
+    from approval import write_approval as wa
 
     monkeypatch.setenv("HERMES_HOME", str(tmp_path))
     legacy = wa.stage_write(

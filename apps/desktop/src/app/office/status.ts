@@ -1,4 +1,4 @@
-import type { CronJob } from '@/types/hermes'
+import type { CronJob } from '@/types/cron'
 
 /**
  * Office agent status contract (work-centric).

@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { getCronJobs } from '@/api/cron'
 import { pluginRest } from '@/api/plugins'
-import type { CronJob, ProfileInfo } from '@/types/hermes'
+import type { CronJob } from '@/types/cron'
+import type { ProfileInfo } from '@/types/hermes'
 
 import {
   attachSceneEnqueue,

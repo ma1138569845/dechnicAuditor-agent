@@ -4,7 +4,7 @@ import { getCronJobs } from '@/api/cron'
 import { pluginRest } from '@/api/plugins'
 import { translateNow } from '@/i18n'
 import { $profiles, profileLabel, refreshProfiles } from '@/store/profile'
-import type { CronJob } from '@/types/hermes'
+import type { CronJob } from '@/types/cron'
 
 import { pushOfficeActivity, recordOfficeAction, resetOfficeActivity } from './activity'
 import type { OfficeAgentProfile } from './engine/engine'

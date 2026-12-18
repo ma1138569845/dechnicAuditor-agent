@@ -74,7 +74,7 @@ class TestOfficeEditorRegistration:
             assert entry.check_fn() is True
 
     def test_office_editor_toolset_declared_in_toolsets(self):
-        from toolsets import TOOLSETS, resolve_toolset
+        from tools.toolsets import TOOLSETS, resolve_toolset
 
         assert "office_editor" in TOOLSETS
         assert self.EXPECTED_TOOLS == set(resolve_toolset("office_editor"))
@@ -239,7 +239,7 @@ class TestOfficePreview:
 
     def test_desktop_emits_preview_open(self, mcp, sdk):
         with patch.object(oet, "_try_open_preview", return_value=True) as top:
-            out = json.loads(oet._handle_office_preview({"file_id": "doc_1", "doc_type": "doc"}))
+            json.loads(oet._handle_office_preview({"file_id": "doc_1", "doc_type": "doc"}))
         top.assert_called_once_with("doc_1", "doc")
 
 

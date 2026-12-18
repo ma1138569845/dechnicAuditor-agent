@@ -1,0 +1,18 @@
+{
+  "title": "energy-audit",
+  "pages": [
+    "energy-audit-ea-authoring",
+    "energy-audit-ea-calculation",
+    "energy-audit-ea-datacollection",
+    "energy-audit-ea-validation",
+    "energy-audit-energy-audit-core",
+    "energy-audit-energy-audit-imitate",
+    "energy-audit-energy-audit-pg-data",
+    "energy-audit-energy-audit-report",
+    "energy-audit-energy-audit-report-qa",
+    "energy-audit-energy-audit-routing",
+    "energy-audit-energy-audit-style",
+    "energy-audit-energy-audit-style-extractor",
+    "energy-audit-kanban-energy-audit-orchestrator"
+  ]
+}

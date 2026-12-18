@@ -406,7 +406,8 @@ def test_foreground_intents_are_not_governed_by_background_modes(
 def test_v2_apply_bypasses_the_legacy_gate_and_does_not_create_v1_pending(
     tmp_path, monkeypatch, background_context
 ):
-    from tools import skill_manager_tool, write_approval
+    from approval import write_approval
+    from tools import skill_manager_tool
     from tools.skill_proposals import get_skill_proposal
 
     monkeypatch.setenv("HERMES_HOME", str(tmp_path))
