@@ -17,9 +17,11 @@ import {
   CloudUpload,
   Cpu,
   ExternalLink,
+  FileText,
   Gateway,
   Info,
   Keyboard,
+  Network,
   Palette,
   Settings2,
   Users,
@@ -141,6 +143,7 @@ export function SettingsHome() {
   // A Webapp Hermes Cloud serves is backup only: that tab IS a cloud agent (settings/index.tsx).
   const cloudServed = servedByHermesCloud()
   const backupLabel = cloudServed ? t.settings.nav.backupOnly : t.settings.nav.backup
+  const knowledgeLabel = t.settings.sections.knowledge ?? 'Knowledge'
 
   const openTab = (tab: string) => void navigate(`${SETTINGS_ROUTE}?tab=${tab}`)
   const openProviders = () =>
@@ -257,6 +260,34 @@ export function SettingsHome() {
           description: copy.rows.system,
           icon: Activity,
           onSelect: () => openTab('system')
+        }
+      ]
+    },
+    {
+      id: 'tools',
+      title: copy.sections.tools.title,
+      description: copy.sections.tools.description,
+      rows: [
+        {
+          id: 'knowledge',
+          label: knowledgeLabel,
+          description: copy.rows.knowledge,
+          icon: Book,
+          onSelect: () => openTab('config:knowledge')
+        },
+        {
+          id: 'onlyoffice',
+          label: t.settings.nav.onlyoffice,
+          description: copy.rows.onlyoffice,
+          icon: FileText,
+          onSelect: () => openTab('onlyoffice')
+        },
+        {
+          id: 'energyAudit',
+          label: t.settings.nav.energyAudit,
+          description: copy.rows.energyAudit,
+          icon: Network,
+          onSelect: () => openTab('energy-audit')
         }
       ]
     },

@@ -68,7 +68,12 @@ it('keeps classic’s destination names and search terms unchanged', () => {
   expect(rows.find(row => row.tab === 'sessions')!.label).toBe(TRANSLATIONS.en.settings.nav.archivedChats)
   expect(rows.find(row => row.tab === 'gateway')!.label).toBe(TRANSLATIONS.en.settings.nav.gateway)
   expect(rows.find(row => row.tab === 'about')!.label).toBe(TRANSLATIONS.en.settings.nav.about)
-  expect(matches(rows.find(row => row.tab === 'gateway')!, 'Machines')).toBe(true)
+  expect(
+    matches(
+      rows.find(row => row.tab === 'gateway')!,
+      'Machines'
+    )
+  ).toBe(true)
 })
 
 it('lists every config section and standalone destination once', () => {
@@ -107,3 +112,16 @@ it('keeps classic free of the redesign-only Usage and System destinations', () =
   expect(tabs).not.toContain('system')
 })
 
+it('finds the custom Office preview and energy audit pages in either shell', () => {
+  for (const portal of [false, true]) {
+    const rows = items(portal)
+    const office = rows.find(row => row.tab === 'onlyoffice')!
+    const energyAudit = rows.find(row => row.tab === 'energy-audit')!
+
+    expect([office.label, energyAudit.label]).toEqual(['Office preview', 'Energy audit database'])
+    expect(matches(office, 'onlyoffice')).toBe(true)
+    expect(matches(office, 'docx')).toBe(true)
+    expect(matches(energyAudit, 'postgres')).toBe(true)
+    expect(matches(energyAudit, 'energy audit')).toBe(true)
+  }
+})

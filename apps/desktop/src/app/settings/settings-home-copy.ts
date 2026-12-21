@@ -18,6 +18,9 @@ export type SettingsHomeRowId =
   | 'documentation'
   | 'plugins'
   | 'advanced'
+  | 'energyAudit'
+  | 'knowledge'
+  | 'onlyoffice'
 
 /**
  * The Settings home's own copy: the page's description (first visit and after the banner is
@@ -40,6 +43,7 @@ export interface SettingsHomeCopy {
     models: { title: string; description: string }
     look: { title: string; description: string }
     computers: { title: string; description: string }
+    tools: { title: string; description: string }
     help: { title: string; description: string }
   }
   modelsRowLabel: string
@@ -78,6 +82,11 @@ const COPY: Record<BundledLocale, SettingsHomeCopy> = {
         title: 'Your computers',
         description: 'Where your agents run, and whether Hermes is running well there.'
       },
+      tools: {
+        title: 'Tools and databases',
+        description:
+          'Extra tools for this workspace: the knowledge base, Office preview, and the energy audit database.'
+      },
       help: {
         title: 'Help and advanced',
         description: 'Updates, guides, and options for power users. Most people never need Advanced.'
@@ -96,6 +105,9 @@ const COPY: Record<BundledLocale, SettingsHomeCopy> = {
       keybinds: 'Keys for common actions, and how to change them',
       gateway: 'Computers your agents run on, and connecting more of them',
       system: 'Check that Hermes is running well on this computer, and fix problems',
+      knowledge: 'Connect the vector store and embedding model behind the knowledge base',
+      onlyoffice: 'DocumentServer address, JWT secret, and callback settings for Office previews',
+      energyAudit: 'PostgreSQL connection, attachment file service, and connection test for energy audits',
       about: 'Your version, and getting the latest one',
       documentation: 'Guides and answers on the Hermes website',
       plugins: 'Settings pages added by your installed plugins',
@@ -133,6 +145,11 @@ const COPY: Record<BundledLocale, SettingsHomeCopy> = {
         title: 'Vos ordinateurs',
         description: 'Où vos agents s’exécutent et si Hermes y fonctionne bien.'
       },
+      tools: {
+        title: 'Outils et bases de données',
+        description:
+          'Outils supplémentaires pour cet espace de travail : la base de connaissances, l’aperçu Office et la base de données d’audit énergétique.'
+      },
       help: {
         title: 'Aide et options avancées',
         description:
@@ -152,6 +169,9 @@ const COPY: Record<BundledLocale, SettingsHomeCopy> = {
       keybinds: 'Les raccourcis des actions courantes et comment les modifier',
       gateway: 'Les ordinateurs sur lesquels vos agents s’exécutent, et comment en connecter d’autres',
       system: 'Vérifiez que Hermes fonctionne bien sur cet ordinateur et corrigez les problèmes',
+      knowledge: 'Reliez le stockage vectoriel et le modèle d’intégration qui alimentent la base de connaissances',
+      onlyoffice: 'Adresse du DocumentServer, secret JWT et paramètres de rappel pour les aperçus Office',
+      energyAudit: 'Connexion PostgreSQL, service de fichiers joints et test de connexion pour les audits énergétiques',
       about: 'Votre version et comment obtenir la dernière',
       documentation: 'Guides et réponses sur le site de Hermes',
       plugins: 'Les pages de réglages ajoutées par vos plugins installés',
@@ -189,6 +209,11 @@ const COPY: Record<BundledLocale, SettingsHomeCopy> = {
         title: 'Deine Computer',
         description: 'Wo deine Agenten laufen und ob Hermes dort gut funktioniert.'
       },
+      tools: {
+        title: 'Werkzeuge und Datenbanken',
+        description:
+          'Zusätzliche Werkzeuge für diesen Arbeitsbereich: die Wissensdatenbank, die Office-Vorschau und die Datenbank für Energieaudits.'
+      },
       help: {
         title: 'Hilfe und Erweitert',
         description: 'Updates, Anleitungen und Optionen für Power-User. Die meisten brauchen „Erweitert“ nie.'
@@ -208,6 +233,9 @@ const COPY: Record<BundledLocale, SettingsHomeCopy> = {
       keybinds: 'Tasten für häufige Aktionen und wie du sie änderst',
       gateway: 'Computer, auf denen deine Agenten laufen, und wie du weitere verbindest',
       system: 'Prüfe, ob Hermes auf diesem Computer gut läuft, und behebe Probleme',
+      knowledge: 'Vektor-Speicher und Embedding-Modell der Wissensdatenbank verbinden',
+      onlyoffice: 'DocumentServer-Adresse, JWT-Geheimnis und Callback-Einstellungen für Office-Vorschauen',
+      energyAudit: 'PostgreSQL-Verbindung, Dateiservice für Anhänge und Verbindungstest für Energieaudits',
       about: 'Deine Version und wie du die neueste bekommst',
       documentation: 'Anleitungen und Antworten auf der Hermes-Website',
       plugins: 'Einstellungsseiten, die deine installierten Plugins hinzufügen',
@@ -245,6 +273,11 @@ const COPY: Record<BundledLocale, SettingsHomeCopy> = {
         title: 'Tus ordenadores',
         description: 'Dónde se ejecutan tus agentes y si Hermes funciona bien allí.'
       },
+      tools: {
+        title: 'Herramientas y bases de datos',
+        description:
+          'Herramientas adicionales para este espacio de trabajo: la base de conocimientos, la vista previa de Office y la base de datos de auditoría energética.'
+      },
       help: {
         title: 'Ayuda y opciones avanzadas',
         description:
@@ -264,6 +297,10 @@ const COPY: Record<BundledLocale, SettingsHomeCopy> = {
       keybinds: 'Teclas para acciones comunes y cómo cambiarlas',
       gateway: 'Ordenadores donde se ejecutan tus agentes y cómo conectar más',
       system: 'Comprueba que Hermes funciona bien en este ordenador y corrige problemas',
+      knowledge: 'Conecta el almacén vectorial y el modelo de inserción que alimentan la base de conocimientos',
+      onlyoffice: 'Dirección del DocumentServer, secreto JWT y ajustes de callback para las vistas previas de Office',
+      energyAudit:
+        'Conexión PostgreSQL, servicio de archivos adjuntos y prueba de conexión para auditorías energéticas',
       about: 'Tu versión y cómo obtener la última',
       documentation: 'Guías y respuestas en el sitio de Hermes',
       plugins: 'Páginas de ajustes añadidas por tus complementos instalados',
@@ -301,6 +338,11 @@ const COPY: Record<BundledLocale, SettingsHomeCopy> = {
         title: 'コンピューター',
         description: 'エージェントが動作する場所と、そこで Hermes が正常に動いているか。'
       },
+      tools: {
+        title: 'ツールとデータベース',
+        description:
+          'このワークスペース向けの追加ツール：ナレッジベース、Office プレビュー、エネルギー監査データベース。'
+      },
       help: {
         title: 'ヘルプと詳細設定',
         description: '更新、ガイド、パワーユーザー向けのオプション。ほとんどの人に詳細設定は不要です。'
@@ -319,6 +361,9 @@ const COPY: Record<BundledLocale, SettingsHomeCopy> = {
       keybinds: 'よく使う操作のキーと、その変更方法',
       gateway: 'エージェントが動作するコンピューターと、さらに接続する方法',
       system: 'このコンピューターで Hermes が正常に動いているか確認し、問題を修正',
+      knowledge: 'ナレッジベースを支えるベクトルストアと埋め込みモデルを接続します',
+      onlyoffice: 'Office プレビュー用の DocumentServer アドレス、JWT シークレット、コールバック設定',
+      energyAudit: 'エネルギー監査用の PostgreSQL 接続、添付ファイルサービス、接続テスト',
       about: 'バージョンと最新版の入手方法',
       documentation: 'Hermes のウェブサイトにあるガイドと回答',
       plugins: 'インストールしたプラグインが追加する設定ページ',
@@ -354,6 +399,10 @@ const COPY: Record<BundledLocale, SettingsHomeCopy> = {
         title: '你的计算机',
         description: '你的智能体在哪里运行，以及 Hermes 在那里是否运行良好。'
       },
+      tools: {
+        title: '工具与数据库',
+        description: '此工作区的扩展工具：知识库、Office 预览和能源审计数据库。'
+      },
       help: {
         title: '帮助与高级选项',
         description: '更新、指南和面向高级用户的选项。大多数人永远不需要高级选项。'
@@ -372,6 +421,9 @@ const COPY: Record<BundledLocale, SettingsHomeCopy> = {
       keybinds: '常用操作的按键，以及如何更改它们',
       gateway: '智能体运行的计算机，以及如何连接更多',
       system: '检查 Hermes 在此计算机上是否运行良好，并修复问题',
+      knowledge: '配置知识库使用的向量数据库与嵌入模型',
+      onlyoffice: '配置 Office 预览使用的 DocumentServer 地址、JWT 密钥和回调设置',
+      energyAudit: '配置能源审计使用的 PostgreSQL 连接、附件文件服务和连接测试',
       about: '你的版本，以及如何获取最新版本',
       documentation: 'Hermes 网站上的指南和解答',
       plugins: '已安装插件添加的设置页面',
@@ -407,6 +459,10 @@ const COPY: Record<BundledLocale, SettingsHomeCopy> = {
         title: '你的電腦',
         description: '你的智慧體在哪裡執行，以及 Hermes 在那裡是否運作良好。'
       },
+      tools: {
+        title: '工具與資料庫',
+        description: '此工作區的擴充工具：知識庫、Office 預覽和能源審計資料庫。'
+      },
       help: {
         title: '說明與進階選項',
         description: '更新、指南和適用於進階使用者的選項。大多數人永遠不需要進階選項。'
@@ -425,6 +481,9 @@ const COPY: Record<BundledLocale, SettingsHomeCopy> = {
       keybinds: '常用操作的按鍵，以及如何變更它們',
       gateway: '智慧體執行的電腦，以及如何連線更多',
       system: '檢查 Hermes 在這台電腦上是否運作良好，並修正問題',
+      knowledge: '設定知識庫使用的向量資料庫與嵌入模型',
+      onlyoffice: '設定 Office 預覽使用的 DocumentServer 位址、JWT 金鑰和回呼設定',
+      energyAudit: '設定能源審計使用的 PostgreSQL 連線、附件檔案服務和連線測試',
       about: '你的版本，以及如何取得最新版本',
       documentation: 'Hermes 網站上的指南和解答',
       plugins: '已安裝外掛新增的設定頁面',
@@ -462,6 +521,11 @@ const COPY: Record<BundledLocale, SettingsHomeCopy> = {
         title: 'Ваши компьютеры',
         description: 'Где работают ваши агенты и хорошо ли там работает Hermes.'
       },
+      tools: {
+        title: 'Инструменты и базы данных',
+        description:
+          'Дополнительные инструменты для этого рабочего пространства: база знаний, предпросмотр Office и база данных энергоаудита.'
+      },
       help: {
         title: 'Справка и дополнительные параметры',
         description:
@@ -481,6 +545,9 @@ const COPY: Record<BundledLocale, SettingsHomeCopy> = {
       keybinds: 'Клавиши для частых действий и способы их изменения',
       gateway: 'Компьютеры, на которых работают ваши агенты, и подключение новых',
       system: 'Проверьте, что Hermes хорошо работает на этом компьютере, и устраните проблемы',
+      knowledge: 'Подключите векторное хранилище и модель эмбеддингов, на которых работает база знаний',
+      onlyoffice: 'Адрес DocumentServer, секрет JWT и параметры обратного вызова для предпросмотра Office',
+      energyAudit: 'Подключение PostgreSQL, сервис файлов вложений и проверка соединения для энергоаудита',
       about: 'Ваша версия и способ получить последнюю',
       documentation: 'Руководства и ответы на сайте Hermes',
       plugins: 'Страницы настроек, добавленные установленными плагинами',
@@ -517,10 +584,13 @@ const COPY: Record<BundledLocale, SettingsHomeCopy> = {
         title: 'أجهزة الكمبيوتر',
         description: 'أين يعمل وكلاؤك، وما إذا كان Hermes يعمل جيدًا هناك.'
       },
+      tools: {
+        title: 'الأدوات وقواعد البيانات',
+        description: 'أدوات إضافية لمساحة العمل هذه: قاعدة المعرفة ومعاينة Office وقاعدة بيانات تدقيق الطاقة.'
+      },
       help: {
         title: 'المساعدة والخيارات المتقدمة',
-        description:
-          'التحديثات والأدلة والخيارات للمستخدمين المتقدمين. معظم الناس لا يحتاجون إلى الخيارات المتقدمة أبدًا.'
+        description: 'التحديثات والأدلة والخيارات للمستخدمين المتقدمين. معظم الناس لا يحتاجون إلى الخيارات المتقدمة أبدًا.'
       }
     },
     modelsRowLabel: 'النماذج والبدائل',
@@ -536,6 +606,9 @@ const COPY: Record<BundledLocale, SettingsHomeCopy> = {
       keybinds: 'مفاتيح الإجراءات الشائعة وكيفية تغييرها',
       gateway: 'أجهزة الكمبيوتر التي يعمل عليها وكلاؤك، وكيفية توصيل المزيد منها',
       system: 'تحقق من أن Hermes يعمل جيدًا على هذا الكمبيوتر، وأصلح المشكلات',
+      knowledge: 'اربط مخزن المتجهات ونموذج التضمين اللذين يشغّلان قاعدة المعرفة',
+      onlyoffice: 'عنوان DocumentServer وسر JWT وإعدادات الاستدعاء لمعاينات Office',
+      energyAudit: 'اتصال PostgreSQL وخدمة ملفات المرفقات واختبار الاتصال لتدقيق الطاقة',
       about: 'إصدارك وكيفية الحصول على أحدث إصدار',
       documentation: 'الأدلة والإجابات على موقع Hermes',
       plugins: 'صفحات الإعدادات التي تضيفها الإضافات المثبّتة',

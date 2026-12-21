@@ -41,6 +41,7 @@ vi.mock('@/lib/external-link', async importOriginal => ({
 
 const copy = settingsHomeCopy('en')
 const labels = redesignSettingsLabels(en, redesignNavigationCopy('en'))
+const knowledgeLabel = en.settings.sections.knowledge ?? 'Knowledge'
 
 function LocationProbe() {
   const { hash, pathname, search } = useLocation()
@@ -127,6 +128,9 @@ describe('the full-page Settings home (HADESK-440)', () => {
       `${labels.keybinds}${copy.rows.keybinds}`,
       `${labels.gateway}${copy.rows.gateway}`,
       `${labels.system}${copy.rows.system}`,
+      `${knowledgeLabel}${copy.rows.knowledge}`,
+      `${en.settings.nav.onlyoffice}${copy.rows.onlyoffice}`,
+      `${en.settings.nav.energyAudit}${copy.rows.energyAudit}`,
       `${labels.about}${copy.rows.about}`,
       `${en.catalog.documentation}${copy.rows.documentation}`,
       `${labels['config:advanced']}${copy.rows.advanced}`
@@ -153,7 +157,7 @@ describe('the full-page Settings home (HADESK-440)', () => {
     expect(collect()).toEqual(advanced)
   })
 
-  it('groups rows under the five contextual, non-navigable headings', () => {
+  it('groups rows under the six contextual, non-navigable headings', () => {
     renderSettings('/settings')
 
     for (const section of Object.values(copy.sections)) {
@@ -174,6 +178,9 @@ describe('the full-page Settings home (HADESK-440)', () => {
     ['Keyboard Shortcuts', 'keybinds'],
     ['Machines', 'gateway'],
     ['System', 'system'],
+    ['Knowledge', 'config:knowledge'],
+    ['Office preview', 'onlyoffice'],
+    ['Energy audit database', 'energy-audit'],
     ['About & Updates', 'about'],
     ['Advanced', 'config:advanced']
   ])('opens %s at its existing settings tab', (label, tab) => {
@@ -337,6 +344,22 @@ describe('Settings detail pages after the home lands', () => {
     const breadcrumb = screen.getByRole('navigation', { name: 'Settings' })
     fireEvent.click(within(breadcrumb).getByRole('button', { name: 'Settings' }))
     expect(location().pathname).toBe('/settings')
+  })
+
+  it.each([
+    ['config:knowledge', knowledgeLabel],
+    ['onlyoffice', en.settings.nav.onlyoffice],
+    ['energy-audit', en.settings.nav.energyAudit]
+  ])('keeps the %s custom settings page reachable in the redesigned shell', (tab, heading) => {
+    renderSettings(`/settings?tab=${tab}`)
+
+    expect(screen.queryByTestId('settings-home')).toBeNull()
+    expect(screen.getByRole('heading', { level: 1, name: heading })).toBeTruthy()
+
+    const breadcrumb = screen.getByRole('navigation', { name: 'Settings' })
+    fireEvent.click(within(breadcrumb).getByRole('button', { name: 'Settings' }))
+    expect(location().pathname).toBe('/settings')
+    expect(home()).toBeTruthy()
   })
 
   it('keeps the Advanced sub-page deep link working', () => {

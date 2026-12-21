@@ -4,10 +4,12 @@ import {
   Activity,
   Archive,
   BarChart3,
+  FileText,
   Globe,
   type IconComponent,
   Info,
   KeyRound,
+  Network,
   Settings2,
   SlidersHorizontal,
   Zap
@@ -22,10 +24,12 @@ type SettingsDestinationKey =
   | 'about'
   | 'archivedChats'
   | 'billing'
+  | 'energyAudit'
   | 'gateway'
   | 'keysCustom'
   | 'keysSettings'
   | 'keysTools'
+  | 'onlyoffice'
   | 'plugins'
   | 'providerAccounts'
   | 'providerApiKeys'
@@ -93,6 +97,18 @@ const DESTINATIONS: readonly SettingsDestination[] = [
     key: 'usage',
     portalOnly: true,
     tab: 'usage'
+  },
+  {
+    icon: FileText,
+    keywords: ['office', 'onlyoffice', 'document', 'preview', 'docx', 'xlsx', 'pptx'],
+    key: 'onlyoffice',
+    tab: 'onlyoffice'
+  },
+  {
+    icon: Network,
+    keywords: ['energy audit', 'energy-audit', 'postgres', 'postgresql', 'database', 'report'],
+    key: 'energyAudit',
+    tab: 'energy-audit'
   },
   {
     icon: Activity,
