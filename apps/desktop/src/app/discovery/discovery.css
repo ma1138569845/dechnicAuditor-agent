@@ -873,9 +873,8 @@
   block-size: 12.5rem;
   border-radius: var(--portal-radius-tile);
   background:
-    var(--discovery-artwork-image) center / cover no-repeat,
+    var(--discovery-artwork-image) center / 82% auto no-repeat,
     var(--portal-welcome-card);
-  background-blend-mode: var(--discovery-artwork-blend, normal);
   cursor: pointer;
   scroll-snap-align: start;
 }

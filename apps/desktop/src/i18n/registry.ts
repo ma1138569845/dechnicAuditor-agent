@@ -30,6 +30,7 @@ import { atom } from 'nanostores'
 
 import { portalPresentation } from '@/store/shell-presentation'
 
+import { brandDeep } from './brand'
 import { isBundledLocale, TRANSLATIONS } from './catalog'
 import { redesignCatalog } from './redesign'
 import type { Locale, Translations } from './types'
@@ -289,6 +290,10 @@ export function resolveTranslations(locale: Locale, shell: ShellWording = curren
         adaptStringOverrides(value, entry.translations) as TranslationOverride<Translations>
       )
     }
+  }
+
+  if (shell === 'redesign') {
+    value = brandDeep(value, locale)
   }
 
   resolved.set(cacheKey, { version, value })

@@ -1,12 +1,9 @@
-import automationArt from '@/assets/tiers/feature-automation.webp'
-import connectArt from '@/assets/tiers/feature-connect.webp'
-import memoryArt from '@/assets/tiers/feature-memory.webp'
-import sandboxArt from '@/assets/tiers/feature-sandbox.webp'
+import brandArtwork from '@/assets/dechnic-artwork.png'
 import { cn } from '@/lib/utils'
 
-// Reproduces the portal's tier-card hero treatment at thumbnail size: each webp sits
-// over a solid Nous-blue well and blends into it. This blue well is the ONLY place
-// Nous blue appears in the billing page — everything else stays on the app's own tokens.
+// Reproduces the portal's tier-card hero treatment at thumbnail size: the custom brand mark
+// sits over a solid brand-blue well. This blue well is the ONLY place the brand blue appears
+// in the billing page — everything else stays on the app's own tokens.
 const NOUS_BLUE = '#0000f2'
 
 const BLEND_CLASS = {
@@ -23,14 +20,14 @@ interface TierArtSpec {
 }
 
 // Keyed by lowercase tier NAME, not tier_id: real tier_ids are Prisma cuids that
-// differ per environment, while names are stable. `free`/`starter` share the
-// entry-tier art. An unknown name resolves to null → the card renders text-only.
+// differ per environment, while names are stable. Every known tier wears the custom
+// brand mark. An unknown name resolves to null → the card renders text-only.
 const TIER_ART: Record<string, TierArtSpec> = {
-  free: { blend: 'screen', src: connectArt },
-  plus: { blend: 'screen', src: memoryArt },
-  starter: { blend: 'screen', src: connectArt },
-  super: { blend: 'lighten', src: automationArt },
-  ultra: { blend: 'normal', src: sandboxArt }
+  free: { blend: 'normal', src: brandArtwork },
+  plus: { blend: 'normal', src: brandArtwork },
+  starter: { blend: 'normal', src: brandArtwork },
+  super: { blend: 'normal', src: brandArtwork },
+  ultra: { blend: 'normal', src: brandArtwork }
 }
 
 export function resolveTierArt(tierName?: null | string): null | TierArtSpec {
@@ -42,7 +39,7 @@ export function resolveTierArt(tierName?: null | string): null | TierArtSpec {
 }
 
 /**
- * Small rounded thumbnail (~40px) rendering the tier art over a Nous-blue well.
+ * Small rounded thumbnail (~40px) rendering the custom brand mark over a brand-blue well.
  * Returns null for unknown tiers so the caller lays out a text-only card without
  * reserving empty art space. Imported via vite static imports so the URLs resolve
  * under a packaged `file://` origin with webSecurity on.

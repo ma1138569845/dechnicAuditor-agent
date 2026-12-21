@@ -761,7 +761,7 @@ export function useVoiceLiveConversation({
           refreshStatus()
           void Promise.resolve(latest.current.onSubmit(prompt, turnContext)).catch(error => {
             notifyError(error, voiceCopy.liveDelegationFailed)
-            session.speak(delegationId, 'Sorry, I could not reach Hermes for that request.')
+            session.speak(delegationId, 'Sorry, I could not reach DechnicAuditor for that request.')
             setDelegation(null)
             refreshStatus()
           })

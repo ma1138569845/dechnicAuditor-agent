@@ -1,10 +1,12 @@
+import { brandInline } from '@/i18n/brand'
+import { getRuntimeI18nLocale } from '@/i18n/runtime'
 import { type ChatMessage, chatMessageText } from '@/lib/chat-messages'
 import type { ErrorSurface } from '@/lib/error-surface'
 
 // Raised only after the backend confirmed the turn is over and no reply reached
 // this window, so Retry cannot run the prompt twice.
 const NO_REPLY_SURFACE: ErrorSurface = { code: 'no_reply', layer: 'runtime', retryable: true }
-const NO_REPLY_ERROR = 'Hermes ended this turn without a reply.'
+const noReplyError = () => brandInline('Hermes ended this turn without a reply.', getRuntimeI18nLocale())
 
 export function turnHasReply(messages: ChatMessage[]): boolean {
   for (let index = messages.length - 1; index >= 0; index -= 1) {
@@ -32,7 +34,7 @@ export function withNoReplyNotice(messages: ChatMessage[]): ChatMessage[] {
   // A turn that ran tools but never wrote text carries the notice on its own bubble.
   if (last?.role === 'assistant') {
     return messages.map(message =>
-      message === last ? { ...message, error: NO_REPLY_ERROR, errorSurface: NO_REPLY_SURFACE } : message
+      message === last ? { ...message, error: noReplyError(), errorSurface: NO_REPLY_SURFACE } : message
     )
   }
 
@@ -42,7 +44,7 @@ export function withNoReplyNotice(messages: ChatMessage[]): ChatMessage[] {
     ...messages,
     {
       completedAt: occurredAt,
-      error: NO_REPLY_ERROR,
+      error: noReplyError(),
       errorSurface: NO_REPLY_SURFACE,
       id: `assistant-no-reply-${Date.now()}`,
       parts: [],

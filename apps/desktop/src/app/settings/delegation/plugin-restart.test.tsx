@@ -97,11 +97,24 @@ afterEach(() => {
 
 describe('DelegationRoutingSection plugin restart-required flow (HADESK-215)', () => {
   it.each([
-    { label: 'Portal Redesign', redesigned: true, restartBtn: 'Restart Hermes' },
-    { label: 'Classic', redesigned: false, restartBtn: 'Restart gateway' }
+    {
+      label: 'Portal Redesign',
+      redesigned: true,
+      restartBtn: 'Restart DechnicAuditor',
+      notLoaded:
+        'Advanced Delegation is on, but DechnicAuditor has not loaded it yet. Restart DechnicAuditor to finish.',
+      restartNotice: 'Restart DechnicAuditor'
+    },
+    {
+      label: 'Classic',
+      redesigned: false,
+      restartBtn: 'Restart gateway',
+      notLoaded: 'Advanced Delegation is on, but Hermes has not loaded it yet. Restart Hermes to finish.',
+      restartNotice: 'Restart Hermes'
+    }
   ])(
     'offers $restartBtn and warning toast after turning on Advanced Delegation returns restart_required: true ($label)',
-    async ({ redesigned, restartBtn }) => {
+    async ({ redesigned, restartBtn, notLoaded, restartNotice }) => {
       $shellChoice.set(redesigned)
       requestGateway.mockImplementation(async (_method: string, params?: Record<string, unknown>) => {
         if (params?.action === 'toggle') {
@@ -134,9 +147,9 @@ describe('DelegationRoutingSection plugin restart-required flow (HADESK-215)', (
 
       fireEvent.click(await screen.findByRole('button', { name: 'Turn on' }))
 
-      await screen.findByText('Advanced Delegation is on, but Hermes has not loaded it yet. Restart Hermes to finish.')
+      await screen.findByText(notLoaded)
       const restartButton = await screen.findByRole('button', { name: restartBtn })
-      expect($notifications.get().some(n => n.kind === 'warning' && n.message.includes('Restart Hermes'))).toBe(true)
+      expect($notifications.get().some(n => n.kind === 'warning' && n.message.includes(restartNotice))).toBe(true)
 
       fireEvent.click(restartButton)
 
@@ -217,7 +230,7 @@ describe('DelegationRoutingSection plugin restart-required flow (HADESK-215)', (
     expect($notifications.get().some(n => n.kind === 'warning')).toBe(false)
   })
 
-  it('offers Restart Hermes inside the blocked banner when Advanced Delegation is enabled but not loaded', async () => {
+  it('offers Restart DechnicAuditor inside the blocked banner when Advanced Delegation is enabled but not loaded', async () => {
     routing = {
       ...routing,
       configured: 'model_map',
@@ -242,8 +255,10 @@ describe('DelegationRoutingSection plugin restart-required flow (HADESK-215)', (
       </I18nProvider>
     )
 
-    await screen.findByText('Subagents will not start until Hermes loads Advanced Delegation. Restart Hermes to finish.')
-    fireEvent.click(screen.getByRole('button', { name: 'Restart Hermes' }))
+    await screen.findByText(
+      'Subagents will not start until DechnicAuditor loads Advanced Delegation. Restart DechnicAuditor to finish.'
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Restart DechnicAuditor' }))
 
     await waitFor(() => expect(runGatewayRestart).toHaveBeenCalledWith('work'))
   })

@@ -3,6 +3,8 @@ import type { QueryClient } from '@tanstack/react-query'
 import { type MutableRefObject, useCallback, useEffect, useRef } from 'react'
 
 import { translateNow } from '@/i18n'
+import { brandInline } from '@/i18n/brand'
+import { getRuntimeI18nLocale } from '@/i18n/runtime'
 import {
   appendAssistantTextPart,
   appendReasoningPart,
@@ -1336,7 +1338,7 @@ export function useMessageStream({
         const streamId = state.streamId ?? `assistant-error-${Date.now()}`
         const groupId = state.pendingBranchGroup ?? undefined
         const prev = state.messages
-        const error = errorMessage.trim() || 'Hermes reported an error'
+        const error = errorMessage.trim() || brandInline('Hermes reported an error', getRuntimeI18nLocale())
         // The `error` event carries no descriptor; the dispatcher may recover
         // one from the text (SESSION_NOT_OWNED, disk_full) so the card gates
         // its buttons like a classified turn.

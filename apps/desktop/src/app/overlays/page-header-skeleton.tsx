@@ -2,6 +2,7 @@ import '../page-search-shell.css'
 
 import { CountSkeleton } from '@/components/ui/skeleton'
 import { useI18n } from '@/i18n'
+import { brandMarketName } from '@/i18n/brand'
 import { usePortalShell } from '@/store/shell-variant'
 
 import { PageHeader } from '../redesign/page-header'
@@ -35,13 +36,13 @@ export type PageFrameKind =
   'agent' | 'agents' | 'capabilities' | 'library' | 'messaging' | 'page' | 'schedules' | 'settings'
 
 export function usePageFrame(kind: PageFrameKind): PageFrame {
-  const { t } = useI18n()
+  const { locale, t } = useI18n()
   const copy = usePageFrameCopy()
 
   const frames: Record<PageFrameKind, PageFrame> = {
     agent: { panel: t.simplifiedAgents.agents, breadcrumb: true, leading: true, tabs: 'segmented', hero: 'tide' },
     agents: { title: t.profiles.title, description: copy.agentsDescription },
-    capabilities: { title: 'Hermes Market', tabs: true },
+    capabilities: { title: brandMarketName(locale), tabs: true },
     library: { title: t.simplifiedAgents.library, description: copy.libraryDescription, tabs: true },
     messaging: { title: t.sidebar.nav.messaging, description: copy.messagingDescription },
     page: {},

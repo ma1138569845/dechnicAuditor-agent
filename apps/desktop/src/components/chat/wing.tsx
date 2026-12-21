@@ -1,12 +1,15 @@
 import { type RefObject, useEffect, useRef } from 'react'
 
+import brandArtwork from '@/assets/dechnic-artwork.png'
+import { useI18n } from '@/i18n'
+import { brandName } from '@/i18n/brand'
 import { cn } from '@/lib/utils'
 
-// How far the pointer can pull each fringe, as a share of the wing's width.
+// How far the pointer can pull the mark, as a share of its width.
 const PULL = 0.006
 
-/** Leans the wing's colour fringes toward the pointer: its offset from the wing's centre, over
- *  half the window, sets `--wing-pull-x/-y` for `.brand-wing` to apply. The wing sits in
+/** Leans the mark toward the pointer: its offset from the mark's centre, over half the window,
+ *  sets `--wing-pull-x/-y` for `.brand-wing` to apply. The mark sits in
  *  click-through chrome, so this listens on the window. */
 function usePointerPull(ref: RefObject<HTMLElement | null>) {
   useEffect(() => {
@@ -68,21 +71,16 @@ function usePointerPull(ref: RefObject<HTMLElement | null>) {
   }, [ref])
 }
 
-/**
- * The wing Hermes' empty chat is titled with, in the brand blue on every theme.
- * The drawing and its geometry live in `.brand-wing` (styles.css); the inner
- * elements are the upright wing that rule turns onto its side, then its green
- * and red fringes.
- */
+/** The custom DechnicAuditor mark the intro and an empty chat are headed with, in full colour on
+ *  every theme. Its geometry lives in `.brand-wing` (styles.css). */
 export function Wing({ className }: { className?: string }) {
   const ref = useRef<HTMLDivElement>(null)
+  const { locale } = useI18n()
   usePointerPull(ref)
 
   return (
-    <div aria-label="Hermes Agent" className={cn('brand-wing', className)} ref={ref} role="img">
-      <span />
-      <span />
-      <span />
+    <div aria-label={brandName(locale)} className={cn('brand-wing', className)} ref={ref} role="img">
+      <img alt="" aria-hidden draggable={false} src={brandArtwork} />
     </div>
   )
 }

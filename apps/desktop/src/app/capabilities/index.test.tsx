@@ -207,12 +207,12 @@ describe('CapabilitiesView tabs', { timeout: 60_000 }, () => {
     }
   }
 
-  it('gives the redesign two destinations: Hermes Market opens Plugins · Skills', async () => {
+  it('gives the redesign two destinations: DechnicAuditor Market opens Plugins · Skills', async () => {
     expect(await tabsAt('/capabilities')).toEqual({
       order: ['Plugins', 'Skills'],
       selected: 'Plugins'
     })
-    expect(screen.getByRole('heading', { name: 'Hermes Market' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'DechnicAuditor Market' })).toBeTruthy()
   })
 
   it('gives Apps · Messaging to Connections, in that order (HADESK-236)', async () => {

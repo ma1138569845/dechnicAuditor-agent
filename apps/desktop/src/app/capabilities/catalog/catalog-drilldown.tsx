@@ -3,12 +3,11 @@ import { useCallback, useLayoutEffect, useState } from 'react'
 
 import { PageBreadcrumb } from '@/app/redesign/page-breadcrumb'
 import { useI18n } from '@/i18n'
+import { brandMarketName } from '@/i18n/brand'
 
 import { type CatalogEntry, type CatalogKind, catalogLabel } from './catalog-data'
 import type { CatalogFacets, CatalogSortChoice } from './catalog-query'
 import { categoryKey, categoryLabel, type SkillCategoryGrouping } from './skills-category-groups'
-
-const MARKET_TITLE = 'Hermes Market'
 
 export interface CatalogDrilldown {
   category: string
@@ -177,7 +176,7 @@ export function CatalogDrilldownHead({
   kind: CatalogKind
   onBack: () => void
 }) {
-  const { t } = useI18n()
+  const { locale, t } = useI18n()
 
   if (!active) {
     return null
@@ -194,12 +193,13 @@ export function CatalogDrilldownHead({
     grouped?.label ??
     (kind === 'skills' ? categoryLabel(active.category) : catalogLabel(active.category))
   const blurb = kind === 'plugins' ? PLUGIN_CATEGORIES[active.category]?.blurb : t.catalog.skillsFor(label)
+  const marketTitle = brandMarketName(locale)
 
   return (
     <header className="catalog-drilldown-head">
       <PageBreadcrumb
-        items={[{ label: MARKET_TITLE, onClick: onBack }, { label }]}
-        label={MARKET_TITLE}
+        items={[{ label: marketTitle, onClick: onBack }, { label }]}
+        label={marketTitle}
       />
       <h1 className="catalog-drilldown-title">{label}</h1>
       <p className="catalog-drilldown-subtitle">

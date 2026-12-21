@@ -102,7 +102,7 @@ describe('installBrowserTabTitle', () => {
     $selectedStoredSessionId.set('s1')
     uninstall = installBrowserTabTitle()
 
-    expect(document.title).toBe('Hermes')
+    expect(document.title).toBe('DechnicAuditor')
   })
 
   it('leaves the native window title alone', () => {

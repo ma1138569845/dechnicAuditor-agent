@@ -2,6 +2,8 @@ import { type GatewayEvent, registryBackendScopeKey } from '@hermes/shared'
 
 import { isSessionNotOwnedError } from '@/app/session/hooks/use-prompt-actions/utils'
 import { runtimeTranslations, translateNow } from '@/i18n'
+import { brandInline } from '@/i18n/brand'
+import { getRuntimeI18nLocale } from '@/i18n/runtime'
 import { type ChatMessage, textPart } from '@/lib/chat-messages'
 import { coerceGatewayText } from '@/lib/chat-runtime'
 import { type ErrorSurface, parseErrorSurface } from '@/lib/error-surface'
@@ -423,7 +425,7 @@ export function handleStatusEvent(ctx: GatewayEventContext): boolean {
   }
 
   if (event.type === 'error') {
-    const errorMessage = payload?.message || 'Hermes reported an error'
+    const errorMessage = payload?.message || brandInline('Hermes reported an error', getRuntimeI18nLocale())
 
     // The gateway's own verdict when it sent one (agent init with no usable provider), else the
     // sentence: a blank install must reach onboarding, not a toast it cannot act on.

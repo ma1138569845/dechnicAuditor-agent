@@ -517,7 +517,7 @@ describe('OverviewPane', () => {
 
     renderPane()
 
-    expect(await screen.findByRole('heading', { name: 'Hermes' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'DechnicAuditor' })).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'Local Atlas' })).toBeNull()
   })
 

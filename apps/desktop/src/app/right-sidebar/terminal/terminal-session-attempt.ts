@@ -3,6 +3,7 @@ import type { RefObject } from 'react'
 
 import type { HermesTerminalSession } from '@/global'
 import { translateNow } from '@/i18n'
+import { brandRuntimeText } from '@/i18n/runtime'
 import { hostHas } from '@/lib/host-capabilities'
 
 import { defaultTerminalGateway, runsElsewhere, terminalGatewayOf } from './terminal-gateway'
@@ -224,7 +225,7 @@ export function createSessionAttemptController(
             if (persistent && exit.signal) {
               resumeOnly = exit.signal !== 'expired'
               armRetry(
-                `\r\n${TERMINAL_EXIT_MESSAGES[exit.signal] || 'Terminal disconnected. Press Enter to reconnect.'}`
+                `\r\n${brandRuntimeText(TERMINAL_EXIT_MESSAGES[exit.signal] || 'Terminal disconnected. Press Enter to reconnect.')}`
               )
 
               return

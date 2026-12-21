@@ -9,6 +9,7 @@ import { DialogTitle } from '@/components/ui/dialog'
 import { Reel } from '@/components/ui/reel'
 import { RowButton } from '@/components/ui/row-button'
 import { useI18n } from '@/i18n'
+import { brandName } from '@/i18n/brand'
 import { ExternalLink } from '@/lib/external-link'
 import { cn } from '@/lib/utils'
 import { usePortalShell } from '@/store/shell-variant'
@@ -75,7 +76,7 @@ export function CatalogDetail({
   onRelated,
   dialog
 }: CatalogDetailProps) {
-  const { t } = useI18n()
+  const { locale, t } = useI18n()
   const redesign = usePortalShell()
   const c = t.catalog
   const root = useRef<HTMLDivElement>(null)
@@ -89,7 +90,7 @@ export function CatalogDetail({
 
   const metadata = [
     [c.platforms, entry.platforms.join(', ')],
-    [c.requires, entry.requiresHermes ? `Hermes ${entry.requiresHermes}` : ''],
+    [c.requires, entry.requiresHermes ? `${brandName(locale)} ${entry.requiresHermes}` : ''],
     [c.pinned, entry.sha ? <code>{entry.sha.slice(0, 8)}</code> : '']
   ] as [string, ReactNode][]
 

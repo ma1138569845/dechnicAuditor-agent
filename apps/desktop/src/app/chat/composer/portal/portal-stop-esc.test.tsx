@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { AssistantRuntimeProvider, useExternalStoreRuntime } from '@assistant-ui/react'
 import type { ThreadMessageLike } from '@assistant-ui/react'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -36,7 +36,13 @@ function Harness({ busy, onCancel }: { busy: boolean; onCancel: () => void }) {
   )
 }
 
-const editor = () => screen.getByRole('textbox', { name: 'Message Hermes' })
+const editor = () => {
+  const body = window.document.querySelector<HTMLElement>('[data-slot="portal-composer-body"]')
+  if (!body) {
+    throw new Error('portal composer body not found')
+  }
+  return within(body).getByRole('textbox', { name: 'Message DechnicAuditor' })
+}
 const announcement = () =>
   window.document.querySelector('[data-slot="portal-composer-live-region"]')?.textContent ?? ''
 

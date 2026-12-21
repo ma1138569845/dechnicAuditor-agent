@@ -2,6 +2,8 @@ import { LOCAL_CONNECTION_ID } from '@hermes/shared'
 
 import { capabilityScoped } from '@/api/client'
 import { type McpOAuthFlow } from '@/api/mcp'
+import { brandInline } from '@/i18n/brand'
+import { getRuntimeI18nLocale } from '@/i18n/runtime'
 
 import {
   completeMcpDesktopOAuth,
@@ -160,7 +162,10 @@ async function validateRelayedCallback(
     }
 
     throw new Error(
-      `${serverName} returned a local callback (${redirectUri}) on ${target.label} that this browser cannot reach. Set webapp.public_url on that gateway, or use Hermes Desktop.`
+      brandInline(
+        `${serverName} returned a local callback (${redirectUri}) on ${target.label} that this browser cannot reach. Set webapp.public_url on that gateway, or use Hermes Desktop.`,
+        getRuntimeI18nLocale()
+      )
     )
   }
 

@@ -4,14 +4,16 @@ import { useStore } from '@nanostores/react'
 import type { CSSProperties } from 'react'
 
 import avatarSheet from '@/assets/agent-avatars-sheet.avif'
+import brandLogo from '@/assets/dechnic-logo.png'
 import { cn } from '@/lib/utils'
 import {
   $portalAgentAvatars,
   $portalAgentPhotos,
   PORTAL_AVATAR_GRID,
+  portalAgentAvatarKey,
   resolvePortalAgentAvatar
 } from '@/store/portal-agent-avatar'
-import { $profileColors } from '@/store/profile'
+import { $profileColors, normalizeProfileKey } from '@/store/profile'
 
 export interface AgentOrbProps {
   /** Agent/profile name used to resolve stored artwork, invert flag, and mask color. */
@@ -46,8 +48,18 @@ export function AgentOrb({
   size
 }: AgentOrbProps) {
   const storedAvatars = useStore($portalAgentAvatars)
-  useStore($portalAgentPhotos)
+  const storedPhotos = useStore($portalAgentPhotos)
   const profileColors = useStore($profileColors)
+  const profileKey = normalizeProfileKey(profile)
+  const scopedKey = portalAgentAvatarKey(profileKey, connectionId)
+  const hasExplicitArtwork =
+    (image !== undefined && image !== null) ||
+    index !== undefined ||
+    inverted !== undefined ||
+    Boolean(shape) ||
+    storedAvatars[scopedKey] !== undefined ||
+    storedPhotos[scopedKey] !== undefined
+  const brandDefault = !hasExplicitArtwork && (profileKey === 'default' || profileKey === 'hermes')
   const resolved = resolvePortalAgentAvatar(
     profile,
     storedAvatars,
@@ -75,13 +87,16 @@ export function AgentOrb({
     <span
       aria-hidden
       className={cn('portal-agent-orb', className)}
-      data-avatar-index={resolved.image ? undefined : resolved.index}
-      data-inverted={resolved.inverted && !resolved.image ? 'true' : undefined}
+      data-avatar-index={resolved.image || brandDefault ? undefined : resolved.index}
+      data-default-brand={brandDefault ? 'true' : undefined}
+      data-inverted={resolved.inverted && !resolved.image && !brandDefault ? 'true' : undefined}
       data-mask={resolved.mask.id}
       data-slot="agent-orb"
       style={style}
     >
-      {resolved.image ? (
+      {brandDefault ? (
+        <img alt="" className="portal-agent-orb-photo portal-agent-orb-brand" draggable={false} src={brandLogo} />
+      ) : resolved.image ? (
         <img alt="" className="portal-agent-orb-photo" src={resolved.image} />
       ) : (
         <>

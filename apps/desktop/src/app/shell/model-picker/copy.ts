@@ -1,3 +1,6 @@
+import { brandDeep } from '@/i18n/brand'
+import { currentShellWording } from '@/i18n/registry'
+
 export type ModelPickerLocale = 'ar' | 'de' | 'en' | 'es' | 'fr' | 'ja' | 'ko' | 'pt' | 'ru' | 'zh-CN' | 'zh-TW'
 
 export interface ModelPickerCopy {
@@ -379,8 +382,9 @@ const aliases: Record<string, ModelPickerLocale> = {
  *  read English, never an empty table. */
 export function modelPickerCopy(locale: string): ModelPickerCopy {
   const key = locale.trim().toLowerCase().replace(/_/g, '-')
+  const table = copy[aliases[key] ?? aliases[key.split('-')[0]] ?? 'en']
 
-  return copy[aliases[key] ?? aliases[key.split('-')[0]] ?? 'en']
+  return currentShellWording() === 'redesign' ? brandDeep(table, locale) : table
 }
 
 /** Fill `{name}` placeholders without ever interpolating user content. */

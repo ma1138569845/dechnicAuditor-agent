@@ -23,18 +23,14 @@
   box-shadow: var(--portal-sidebar-offer-shadow);
 }
 
-/* The lattice art (the Agent settings card's, 16292:16428), faded into the fill from the leading edge. */
+/* The custom brand mark, a quiet watermark in the trailing corner behind the copy. */
 .portal-sidebar .portal-usage-offer::before {
   content: '';
   position: absolute;
   z-index: -1;
   inset: 0;
-  /* token-exempt: Figma's art placement, the same as the settings card's */
-  background: url('../../../../assets/settings-agent-lattice.avif') -9.55rem 50% / 18.175rem no-repeat;
-  filter: var(--portal-sidebar-offer-art-filter);
-  mix-blend-mode: var(--portal-sidebar-offer-art-blend);
-  opacity: var(--portal-sidebar-offer-art-opacity);
-  mask-image: linear-gradient(to right, var(--portal-raw-black) 4%, transparent 22%);
+  background: url('../../../../assets/dechnic-artwork.png') right -1.25rem center / 7.5rem auto no-repeat;
+  opacity: 0.16;
   pointer-events: none;
 }
 

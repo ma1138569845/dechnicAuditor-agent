@@ -179,7 +179,7 @@ describe('simplified composer (HADESK-378)', () => {
     const wake = screen.getByRole('menuitemcheckbox', { name: /Wake word/ })
     expect(wake.getAttribute('aria-checked')).toBe('false')
     expect(wake.querySelector('.sw')).toBeTruthy()
-    expect(screen.getByText('Say "Hey Hermes" to start')).toBeTruthy()
+    expect(screen.getByText('Say "Hey DechnicAuditor" to start')).toBeTruthy()
     expect(screen.getByRole('menuitemcheckbox', { name: /Read replies aloud/ })).toBeTruthy()
     expect(screen.getByRole('menuitem', { name: /Voice settings/ })).toBeTruthy()
     expect(screen.queryByText(/GPT-Live/)).toBeNull()
@@ -212,7 +212,9 @@ describe('simplified composer (HADESK-378)', () => {
     const wake = await screen.findByRole('menuitemcheckbox', { name: /Wake word/ })
 
     expect(wake.getAttribute('aria-checked')).toBe('true')
-    expect(wake.textContent).toContain("The wake model can't recognise 'Hey José' (Hermes); pick a phrase in plain letters")
+    expect(wake.textContent).toContain(
+      "The wake model can't recognise 'Hey José' (DechnicAuditor); pick a phrase in plain letters"
+    )
     expect(wake.textContent).not.toContain('to start')
   })
 
@@ -236,7 +238,7 @@ describe('simplified composer (HADESK-378)', () => {
 
     expect(wake.getAttribute('aria-checked')).toBe('false')
     expect(wake.textContent).toContain(
-      "The wake model can't recognise 'Hey José' (Hermes); pick a phrase in plain letters · 'Hey Team' is also set for b; it opens a"
+      "The wake model can't recognise 'Hey José' (DechnicAuditor); pick a phrase in plain letters · 'Hey Team' is also set for b; it opens a"
     )
   })
 
@@ -335,7 +337,7 @@ describe('PortalVoiceStrip state and identity', () => {
 
   it('names transcribing and thinking instead of saying the agent is still listening (HADESK-714)', () => {
     expect(statusText(wrap(<PortalVoiceStrip conversation={conversation('listening')} disabled={false} />))).toBe(
-      'Hermes is listening…'
+      'DechnicAuditor is listening…'
     )
     cleanup()
     expect(statusText(wrap(<PortalVoiceStrip conversation={conversation('transcribing')} disabled={false} />))).toBe(
@@ -347,7 +349,7 @@ describe('PortalVoiceStrip state and identity', () => {
     )
     cleanup()
     expect(statusText(wrap(<PortalVoiceStrip conversation={conversation('speaking')} disabled={false} />))).toBe(
-      'Hermes is talking…'
+      'DechnicAuditor is talking…'
     )
   })
 

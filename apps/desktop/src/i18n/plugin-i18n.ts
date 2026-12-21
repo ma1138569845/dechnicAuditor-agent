@@ -24,6 +24,7 @@ import { useCallback } from 'react'
 
 import { usePortalPresentation } from '@/store/shell-presentation'
 
+import { brandDeep } from './brand'
 import { useI18n } from './context'
 import {
   type AppLocaleRegistration,
@@ -149,21 +150,26 @@ function shellMessages(pluginId: string, locale: Locale, shell: ShellWording): P
   const base = entry?.base.get(locale)
   const layer = shell === 'redesign' ? entry?.redesign.get(locale) : undefined
 
-  if (!layer) {
+  if (shell !== 'redesign') {
     return base
   }
 
-  const cacheKey = `${pluginId}\u0000${locale}`
+  if (!base && !layer) {
+    return undefined
+  }
+
+  const cacheKey = `${pluginId}\u0000${shell}\u0000${locale}`
   const cached = mergedLayers.get(cacheKey)
 
   if (cached) {
     return cached
   }
 
-  const merged = base ? mergeMessages(base, layer) : layer
-  mergedLayers.set(cacheKey, merged)
+  const merged = base && layer ? mergeMessages(base, layer) : ((base ?? layer) as PluginMessages)
+  const branded = brandDeep(merged, locale)
+  mergedLayers.set(cacheKey, branded)
 
-  return merged
+  return branded
 }
 
 export function translatePlugin(

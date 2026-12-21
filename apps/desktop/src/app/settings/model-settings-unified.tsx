@@ -9,6 +9,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type { AuxiliaryModelsResponse, MoaConfigResponse } from '@/hermes'
 import { useI18n } from '@/i18n'
+import { brandName } from '@/i18n/brand'
+import { brandRuntimeText } from '@/i18n/runtime'
 import { ChevronDown, Loader2 } from '@/lib/icons'
 import { isSubmitEnter } from '@/lib/ime'
 import { asText } from '@/lib/text'
@@ -189,14 +191,14 @@ export function MoreModelSettingsSection({
 
 /** Surface global settings that have no top-level Settings Home row from Advanced › Desktop & startup. */
 export function AdvancedGlobalLinks() {
-  const { t } = useI18n()
+  const { locale, t } = useI18n()
   const navigate = useNavigate()
 
   return (
     <SettingsGroup description="Additional workspace-wide tools and plugin configuration." title="More settings">
       <SettingsCard data-slot="advanced-global-links">
         <SettingsLinkRow
-          description="Back up or transfer your Hermes setup and agents"
+          description={`Back up or transfer your ${brandName(locale)} setup and agents`}
           onClick={() => void navigate(`${SETTINGS_ROUTE}?tab=backup`)}
           title={t.settings.nav.backup}
         />
@@ -347,7 +349,7 @@ function MainModelSetupNote({
     <p className="mt-2 text-xs text-muted-foreground">
       {selectedProviderRow.auth_type === 'api_key'
         ? `${selectedProviderRow.name} needs an API key — set it up to choose a model.`
-        : `${selectedProviderRow.name} signs in through your browser — Hermes runs the flow for you.`}
+        : `${selectedProviderRow.name} signs in through your browser — ${brandRuntimeText('Hermes runs the flow for you.')}`}
     </p>
   )
 }

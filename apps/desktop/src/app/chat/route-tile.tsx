@@ -12,6 +12,7 @@ import { lazy, type ReactNode, Suspense } from 'react'
 import { ContribBoundary, ContribRender } from '@/contrib/react/boundary'
 import { useContributions } from '@/contrib/react/use-contributions'
 import { runtimeTranslations, type Translations, useI18n } from '@/i18n'
+import { brandMarketName } from '@/i18n/brand'
 import { getRuntimeI18nLocale } from '@/i18n/runtime'
 import { LinkPaneContext } from '@/lib/external-link'
 import {
@@ -38,9 +39,9 @@ import {
   CAPABILITIES_ROUTE,
   CONNECTIONS_ROUTE,
   contributedRoutes,
-  KNOWLEDGE_ROUTE,
   CRON_ROUTE,
   INBOX_ROUTE,
+  KNOWLEDGE_ROUTE,
   MESSAGING_ROUTE,
   PROFILES_ROUTE,
   ROUTES_AREA,
@@ -76,8 +77,8 @@ const BUILTIN_PAGES: Record<string, BuiltinPage> = {
   [CAPABILITIES_ROUTE]: {
     render: () => <CapabilitiesView surface="capabilities" />,
     title: 'Capabilities',
-    // The redesign names this destination "Hermes Market"; classic keeps "Capabilities".
-    label: () => 'Hermes Market'
+    // The redesign names this destination after the custom market; classic keeps "Capabilities".
+    label: () => brandMarketName(getRuntimeI18nLocale())
   },
   [INBOX_ROUTE]: { render: () => <InboxView />, title: 'Inbox', label: t => t.sidebar.nav.inbox },
   [CRON_ROUTE]: {

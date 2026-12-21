@@ -7,8 +7,8 @@ import { bootRenderer } from './ui-preferences/boot'
 
 let root: HTMLDivElement
 
-/** The brand wing: the decorative block the notice opens with, just before its alert. */
-const wingOf = (alert: HTMLElement) => alert.previousElementSibling as HTMLElement
+/** The brand mark: the decorative image the notice opens with, just before its alert. */
+const markOf = (alert: HTMLElement) => alert.previousElementSibling as HTMLElement
 
 beforeEach(() => {
   localStorage.clear()
@@ -31,8 +31,8 @@ it('shows a rejected loader’s cause and reloads only when the user clicks Relo
 
   await bootRenderer(() => Promise.reject(error)).catch(error => showBootFailure(error, reload))
 
-  expect(console.error).toHaveBeenCalledWith('Hermes failed to load', error)
-  expect(within(root).getByRole('heading', { level: 1 }).textContent).toBe('Hermes couldn’t load')
+  expect(console.error).toHaveBeenCalledWith('DechnicAuditor failed to load', error)
+  expect(within(root).getByRole('heading', { level: 1 }).textContent).toBe('DechnicAuditor couldn’t load')
   expect(within(root).getByRole('alert').textContent).toContain(
     'Part of the app didn’t load; reloading usually fixes it.'
   )
@@ -89,7 +89,7 @@ it.each(['element', 'text'])('leaves mounted %s content untouched and still logs
 
   expect([...root.childNodes]).toEqual([content])
   expect(root.textContent).toBe('Already mounted')
-  expect(console.error).toHaveBeenCalledWith('Hermes failed to load', error)
+  expect(console.error).toHaveBeenCalledWith('DechnicAuditor failed to load', error)
   expect(reload).not.toHaveBeenCalled()
 })
 
@@ -111,7 +111,7 @@ it.each(['hud', 'overlay', 'quick', 'wake'])(
     showBootFailure(error, vi.fn())
 
     expect(root.childNodes).toHaveLength(0)
-    expect(console.error).toHaveBeenCalledWith('Hermes failed to load', error)
+    expect(console.error).toHaveBeenCalledWith('DechnicAuditor failed to load', error)
   }
 )
 
@@ -121,24 +121,21 @@ it('shows the notice in an opaque secondary window', () => {
   expect(within(root).getByRole('button', { name: 'Reload' })).toBeTruthy()
 })
 
-it('shows a decorative wing above the accessible heading without app CSS', () => {
+it('shows a decorative brand mark above the accessible heading without app CSS', () => {
   showBootFailure(new Error('CSS failed'), vi.fn())
 
-  const heading = within(root).getByRole('heading', { level: 1, name: 'Hermes couldn’t load' })
+  const heading = within(root).getByRole('heading', { level: 1, name: 'DechnicAuditor couldn’t load' })
   const alert = within(root).getByRole('alert')
-  const wing = wingOf(alert)
-  expect(wing.getAttribute('aria-hidden')).toBe('true')
-  expect(wing.textContent).toBe('')
+  const mark = markOf(alert)
+  expect(mark.getAttribute('aria-hidden')).toBe('true')
+  expect(mark.tagName).toBe('IMG')
+  expect(mark.getAttribute('src')?.startsWith('data:image/png')).toBe(true)
   expect(alert.contains(heading)).toBe(true)
   expect(within(root).getByRole('main').getAttribute('lang')).toBe('en')
-  // The wing in the brand blue, then its green and red fringes, on any theme.
-  expect(wing.style.color).toBe('rgb(0, 0, 242)')
-  expect(wing.style.marginBottom).toBe('24px')
-  expect([...wing.children].map(layer => (layer as HTMLElement).style.background)).toEqual([
-    'currentcolor',
-    'rgb(121, 242, 0)',
-    'rgb(242, 0, 0)'
-  ])
+  // The custom mark, centred above the copy, on any theme.
+  expect(mark.style.marginBottom).toBe('24px')
+  expect(mark.style.width).toBe('7.5rem')
+  expect(mark.style.maxWidth).toBe('40vw')
   expect(heading.style.fontSize).toBe('1.125rem')
   expect(heading.style.fontWeight).toBe('600')
   const message = within(alert).getByText('Part of the app didn’t load; reloading usually fixes it.')
@@ -170,7 +167,7 @@ it('paints its own background and ink from the theme snapshot, whatever the page
   expect(notice.style.color).toBe(palette.foreground)
   expect(notice.style.position).toBe('fixed')
   expect(notice.style.inset).toBe('0px')
-  expect(wingOf(within(root).getByRole('alert')).style.color).toBe('rgb(0, 0, 242)')
+  expect(markOf(within(root).getByRole('alert')).getAttribute('src')?.startsWith('data:image/png')).toBe(true)
   const button = within(root).getByRole('button', { name: 'Reload' })
   expect(button.style.backgroundColor).toBe(palette.accent)
   expect(button.style.color).toBe(palette.accentForeground)
@@ -208,10 +205,10 @@ it.each([
   expect(button.style.borderTopColor).toBe('currentcolor')
 })
 
-it('draws its wing without another asset request', () => {
+it('draws its mark without another asset request', () => {
   showBootFailure(new Error('Assets unavailable'), vi.fn())
 
-  const mask = (wingOf(within(root).getByRole('alert')).firstElementChild as HTMLElement).style.mask
+  const src = markOf(within(root).getByRole('alert')).getAttribute('src') ?? ''
 
-  expect(mask.startsWith('url("data:image/svg+xml')).toBe(true)
+  expect(src.startsWith('data:image/png')).toBe(true)
 })

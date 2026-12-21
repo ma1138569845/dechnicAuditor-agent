@@ -1,7 +1,7 @@
 /* "Create an Account" (Figma 18695:18439) at the foot of the chat sidebar, in the usage-stats card's
    slot: under the list on the sidebar's opaque fill, the brand fill in the accent with the on-brand
-   ink, Figma's portrait (anime-hermes, the hand holding the orb) screened onto it at the leading
-   corner. 84 tall, 9 corners, 16 padding; the words clear the portrait by 62. */
+   ink and the custom brand logo in a white roundel at the leading corner. 84 tall, 9 corners,
+   16 padding; the words clear the logo by 62. */
 .portal-sidebar .portal-account-offer {
   position: relative;
   isolation: isolate;
@@ -27,13 +27,13 @@
   content: '';
   position: absolute;
   z-index: -1;
-  /* token-exempt: Figma's image slot, 153.8 x 85.8 from 45.3px before the card's start to 2px under it */
-  inset-block-end: -0.125rem;
-  inset-inline-start: -2.83rem;
-  inline-size: 9.6125rem;
-  block-size: 5.365rem;
-  background: url('../../../../assets/account-portrait.avif') center / cover no-repeat;
-  mix-blend-mode: screen;
+  inset-block: 0;
+  inset-inline-start: 0.4375rem;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  margin-block: auto;
+  border-radius: var(--portal-radius-round, 9999px);
+  background: var(--portal-raw-pure-white, #fff) url('../../../../assets/dechnic-logo.png') center / 82% no-repeat;
   pointer-events: none;
 }
 

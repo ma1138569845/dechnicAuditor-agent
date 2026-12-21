@@ -1,6 +1,6 @@
 import { hyphenatedSlashName, lookupSlashName } from '@hermes/shared/slash'
 
-import { translateNow } from '@/i18n/runtime'
+import { brandRuntimeText, translateNow } from '@/i18n/runtime'
 import { peekCachedSlashCompletion } from '@/lib/slash-completion-cache'
 
 import {
@@ -986,7 +986,7 @@ export function desktopSlashDescription(command: string, fallback = ''): string 
   // Keep backend-owned flags and placeholders verbatim when replacing prose.
   const usage = fallback.match(/\s+\(usage:\s+(.+)\)$/s)?.[0] ?? ''
 
-  return `${description}${usage}`
+  return brandRuntimeText(`${description}${usage}`)
 }
 
 export function desktopSlashCommandArgumentMode(command: string): DesktopSlashArgumentMode | null {

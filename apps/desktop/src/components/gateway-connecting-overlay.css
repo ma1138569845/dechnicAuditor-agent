@@ -1,29 +1,32 @@
-/* The loading screen (HADESK-464): the wing over the app's own canvas, a headline and a quiet line
-   under it. Sized in CSS, so validation and a still frame cost nothing.
-
-   The wing canvas is a 16:9 frame like the design's, holding the wing in its upper half. The frame's
-   bottom is cropped by the clear band the engine leaves under the wing, so the headline lands just
-   beneath the feathers. That band is proportional to the frame's width: the wing box is `widthPct` x
-   the picture's own aspect (42% x 0.43 ≈ 18.1% of the frame's width) tall, centred and then pushed
-   down 4% of the frame's height, leaving ~16.8% of the width clear below it. The crop takes 16.5%,
-   so the few pixels left are the gap between the feathers and the headline's cap height. */
+/* The loading screen (HADESK-464): the custom brand mark over the app's own canvas, a headline and a
+   quiet line under it. Sized in CSS, so validation and a still frame cost nothing. */
 .portal-connecting-stack {
   display: grid;
   justify-items: center;
+  gap: 0.25rem;
 }
 
 .portal-connecting-wing {
-  /* Capped so a short window never crowds the copy: min(640px, 92vw, the width whose 16:9 height is
-     44svh). */
-  --connecting-wing-width: min(640px, 92vw, calc(44svh * 16 / 9));
-  width: var(--connecting-wing-width);
-  aspect-ratio: 16 / 9;
-  margin-bottom: calc(-0.165 * var(--connecting-wing-width));
+  /* A square mark, capped so a short window never crowds the copy. */
+  width: min(11.5rem, 32svh, 56vw);
+  aspect-ratio: 1;
+  margin-bottom: 0.5rem;
 }
 
 .portal-connecting-canvas {
+  display: block;
   width: 100%;
   height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  transition:
+    opacity 1000ms ease-out,
+    transform 1000ms ease-out;
+}
+
+.portal-connecting-wing[data-leaving='true'] .portal-connecting-canvas {
+  opacity: 0;
+  transform: scale(0.72) rotate(-8deg);
 }
 
 .portal-connecting-copy {

@@ -72,7 +72,7 @@ describe('Pinned eye: agent and machine on each row', () => {
 
   it('hides each row’s agent and machine and brings them back', () => {
     renderPinned()
-    expect(rowDetails()).toEqual(['Hermes · Laptop', 'Hermes · Build server'])
+    expect(rowDetails()).toEqual(['DechnicAuditor · Laptop', 'DechnicAuditor · Build server'])
     const hideLabel = eye()?.getAttribute('aria-label')
 
     fireEvent.click(eye() as HTMLElement)
@@ -82,7 +82,7 @@ describe('Pinned eye: agent and machine on each row', () => {
     expect(localStorage.getItem(STORAGE_KEY)).toBe('false')
 
     fireEvent.click(eye() as HTMLElement)
-    expect(rowDetails()).toEqual(['Hermes · Laptop', 'Hermes · Build server'])
+    expect(rowDetails()).toEqual(['DechnicAuditor · Laptop', 'DechnicAuditor · Build server'])
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull()
   })
 

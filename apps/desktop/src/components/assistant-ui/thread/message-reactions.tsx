@@ -3,6 +3,8 @@ import { type FC, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
+import { brandName } from '@/i18n/brand'
+import { getRuntimeI18nLocale } from '@/i18n/runtime'
 import { triggerHaptic } from '@/lib/haptics'
 import { Plus } from '@/lib/icons'
 import { cn } from '@/lib/utils'
@@ -197,7 +199,7 @@ export const ReactionBadge: FC<{
           <span
             className="reaction-pop leading-none"
             key={`${reaction.author}-${reaction.emoji}`}
-            title="Reacted by Hermes"
+            title={`Reacted by ${brandName(getRuntimeI18nLocale())}`}
           >
             {reaction.emoji}
           </span>

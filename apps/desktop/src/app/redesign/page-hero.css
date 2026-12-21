@@ -21,8 +21,9 @@
   inset-inline-start: var(--page-stage-nav, 0px);
   width: max(100% - var(--page-stage-nav, 0px), var(--page-hero-min-width));
   height: var(--page-hero-height);
-  background: var(--page-hero-art) left top / 100% 100% no-repeat;
+  background: var(--page-hero-art) right top / contain no-repeat;
   mix-blend-mode: var(--page-hero-blend);
+  opacity: 0.16;
   pointer-events: none;
   /* The band reaches the panel's top far corner and takes its radius itself: a blended box is
      not reliably cut by an ancestor's rounded clip. */
@@ -87,11 +88,11 @@
 }
 
 :where(:root[data-shell='portal'].dark) .portal-page-hero[data-art='tide'] {
-  --page-hero-art: url('../../assets/page-hero-tide-dark.avif');
+  --page-hero-art: url('../../assets/dechnic-artwork.png');
 }
 
 :where(:root[data-shell='portal']:not(.dark)) .portal-page-hero[data-art='tide'] {
-  --page-hero-art: url('../../assets/page-hero-tide-light.avif');
+  --page-hero-art: url('../../assets/dechnic-artwork.png');
 }
 
 /* Null stream, Account & Plan (18563:12252 dark, 18563:29384 light) and raster veil, Machines
@@ -123,19 +124,19 @@
 }
 
 :where(:root[data-shell='portal'].dark) .portal-page-hero[data-art='stream'] {
-  --page-hero-art: url('../../assets/page-hero-stream-dark.avif');
+  --page-hero-art: url('../../assets/dechnic-artwork.png');
 }
 
 :where(:root[data-shell='portal']:not(.dark)) .portal-page-hero[data-art='stream'] {
-  --page-hero-art: url('../../assets/page-hero-stream-light.avif');
+  --page-hero-art: url('../../assets/dechnic-artwork.png');
 }
 
 :where(:root[data-shell='portal'].dark) .portal-page-hero[data-art='veil'] {
-  --page-hero-art: url('../../assets/page-hero-veil-dark.avif');
+  --page-hero-art: url('../../assets/dechnic-artwork.png');
 }
 
 :where(:root[data-shell='portal']:not(.dark)) .portal-page-hero[data-art='veil'] {
-  --page-hero-art: url('../../assets/page-hero-veil-light.avif');
+  --page-hero-art: url('../../assets/dechnic-artwork.png');
 }
 
 /* Compact (breakpoints.ts: max-width 639.98px): the Settings bands scale down with the column instead

@@ -1,5 +1,6 @@
 import type { MessagingEnvVarInfo, MessagingPlatformInfo, PairingUser } from '@/hermes'
 import type { Translations } from '@/i18n'
+import { brandRuntimeText } from '@/i18n/runtime'
 
 const FIELD_COPY: Record<string, { advanced?: boolean }> = {
   TELEGRAM_PROXY: { advanced: true },
@@ -22,9 +23,9 @@ export function fieldCopy(field: MessagingEnvVarInfo, m: Translations['messaging
   const localized = m.fieldCopy[field.key] || {}
 
   return {
-    label: localized.label || field.prompt || field.key,
-    help: localized.help || field.description,
-    placeholder: localized.placeholder || field.prompt,
+    label: brandRuntimeText(localized.label || field.prompt || field.key),
+    help: brandRuntimeText(localized.help || field.description),
+    placeholder: brandRuntimeText(localized.placeholder || field.prompt),
     advanced: Boolean(copy.advanced || field.advanced)
   }
 }
@@ -74,5 +75,5 @@ const PLATFORM_INTRO: Record<string, string> = {
 }
 
 export const introCopy = (platform: MessagingPlatformInfo, m: Translations['messaging']) =>
-  m.platformIntro[platform.id] || PLATFORM_INTRO[platform.id] || platform.description
+  brandRuntimeText(m.platformIntro[platform.id] || PLATFORM_INTRO[platform.id] || platform.description)
 

@@ -13,6 +13,7 @@
 
 import { type FlatMessages, formatPositional, isRecord, unflattenMessages } from '@hermes/shared/i18n'
 
+import { brandDeep } from './brand'
 import { isBundledLocale } from './catalog'
 import { $appLocaleVersion, registeredTranslations } from './registry'
 import type { BundledLocale } from './types'
@@ -98,11 +99,11 @@ export function redesignCopy<D extends Record<BundledLocale, unknown>>(
     }
 
     const base = dictionaries[isBundledLocale(locale) ? locale : 'en']
-    // No pack for this language leaves the bundled dictionary itself, same object as before.
-    const value = packLayers(locale, namespace, dictionaries.en).reduce<D[BundledLocale]>(
+    const merged = packLayers(locale, namespace, dictionaries.en).reduce<D[BundledLocale]>(
       (merged, layer) => mergeCopy(merged, layer),
       base
     )
+    const value = brandDeep(merged, locale)
 
     resolved.set(locale, { value, version })
 

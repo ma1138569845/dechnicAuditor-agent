@@ -1,8 +1,9 @@
 import { isRecord } from '@hermes/shared/i18n'
 import { atom } from 'nanostores'
 
+import { brandInline } from './brand'
 import { DEFAULT_LOCALE } from './languages'
-import { resolveTranslations } from './registry'
+import { currentShellWording, resolveTranslations } from './registry'
 import type { Locale, Translations } from './types'
 
 const $runtimeLocale = atom<Locale>(DEFAULT_LOCALE)
@@ -68,6 +69,11 @@ export const subscribeRuntimeI18nLocale = $runtimeLocale.listen
  *  `display.language`). Plugin `ctx.i18n.t` reads this too. */
 export function getRuntimeI18nLocale(): Locale {
   return $runtimeLocale.get()
+}
+
+/** Brand a hardcoded runtime message in the redesigned shell only; classic keeps its wording. */
+export function brandRuntimeText(text: string): string {
+  return currentShellWording() === 'redesign' ? brandInline(text, $runtimeLocale.get()) : text
 }
 
 /** The merged catalog for the active runtime locale (bundled + registered

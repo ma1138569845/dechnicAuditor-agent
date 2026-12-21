@@ -16,6 +16,8 @@ import {
   validateProviderCredential
 } from '@/hermes'
 import { translateNow } from '@/i18n'
+import { brandInline } from '@/i18n/brand'
+import { getRuntimeI18nLocale } from '@/i18n/runtime'
 import { writeClipboardText } from '@/lib/clipboard'
 import { isLoopbackPreviewUrl } from '@/lib/local-preview'
 import { restOfLongPollGap } from '@/lib/long-poll'
@@ -386,13 +388,17 @@ function keepConfiguredWithLocalRuntimeDown(reason: string) {
       : { label: 'Choose another model', onClick: () => setModelPickerOpen(true) },
     id: LOCAL_RUNTIME_NOTICE_ID,
     kind: 'warning',
-    message: pane ? DESKTOP_LOCAL_RUNTIME_DOWN : WEBAPP_LOCAL_RUNTIME_DOWN,
+    message: brandInline(pane ? DESKTOP_LOCAL_RUNTIME_DOWN : WEBAPP_LOCAL_RUNTIME_DOWN, getRuntimeI18nLocale()),
     title: 'Local model unavailable'
   })
 }
 
 function notifyReady(provider: string) {
-  notify({ kind: 'success', title: 'Hermes is ready', message: `${provider} connected.` })
+  notify({
+    kind: 'success',
+    title: brandInline('Hermes is ready', getRuntimeI18nLocale()),
+    message: `${provider} connected.`
+  })
 }
 
 // Human-friendly labels for tools auto-routed through the Nous Tool Gateway,
@@ -614,7 +620,11 @@ async function completeWithModelConfirm(
         return
       }
 
-      onFail(error instanceof Error ? error.message : 'Hermes could not save the selected model.')
+      onFail(
+        error instanceof Error
+          ? error.message
+          : brandInline('Hermes could not save the selected model.', getRuntimeI18nLocale())
+      )
 
       return
     }
@@ -684,8 +694,8 @@ function providerResolutionFailure(reason: null | string) {
   const detail = reason?.trim()
 
   return detail
-    ? `Connected, but Hermes still cannot resolve a usable provider. ${detail}`
-    : 'Connected, but Hermes still cannot resolve a usable provider.'
+    ? `${brandInline('Connected, but Hermes still cannot resolve a usable provider.', getRuntimeI18nLocale())} ${detail}`
+    : brandInline('Connected, but Hermes still cannot resolve a usable provider.', getRuntimeI18nLocale())
 }
 
 /** Re-read the OAuth provider list into the onboarding cache. Exported so a
@@ -992,8 +1002,10 @@ export async function refreshOnboarding(ctx: OnboardingContext, stillWanted?: ()
         id: 'runtime-not-ready',
         kind: 'info',
         title: 'Runtime not ready',
-        message:
-          'Hermes Desktop could not verify the running backend on startup. Some features may be unavailable until the gateway is reachable.'
+        message: brandInline(
+          'Hermes Desktop could not verify the running backend on startup. Some features may be unavailable until the gateway is reachable.',
+          getRuntimeI18nLocale()
+        )
       })
     }
 
@@ -1621,7 +1633,10 @@ export async function recheckExternalSignin(ctx: OnboardingContext) {
       provider,
       message:
         reason?.trim() ||
-        `Hermes still cannot reach ${provider.name}. Run \`${provider.cli_command}\` in a terminal first.`
+        brandInline(
+          `Hermes still cannot reach ${provider.name}. Run \`${provider.cli_command}\` in a terminal first.`,
+          getRuntimeI18nLocale()
+        )
     })
   )
 }
@@ -1806,7 +1821,10 @@ export async function saveOnboardingLocalEndpoint(
     if (!runtime.ready) {
       const detail = (runtime.reason ?? '').trim()
 
-      return { ok: false, message: detail || `Saved, but Hermes still cannot reach ${resolvedUrl}.` }
+      return {
+        ok: false,
+        message: detail || brandInline(`Saved, but Hermes still cannot reach ${resolvedUrl}.`, getRuntimeI18nLocale())
+      }
     }
 
     notifyReady('Local / custom endpoint')

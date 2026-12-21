@@ -3,6 +3,8 @@ import { type BillingBlock, mergeUsage } from '@hermes/shared'
 import { noteTurnSettled } from '@/app/session/hooks/use-session-actions/settled-turns'
 import { burstVibeHearts } from '@/components/chat/vibe-hearts'
 import { translateNow } from '@/i18n'
+import { brandInline } from '@/i18n/brand'
+import { getRuntimeI18nLocale } from '@/i18n/runtime'
 import { type GatewayEventPayload, markQueuedPromptStarted } from '@/lib/chat-messages'
 import { coerceGatewayText, coerceThinkingText } from '@/lib/chat-runtime'
 import { playCompletionSound } from '@/lib/completion-sound'
@@ -94,7 +96,10 @@ function turnFailure(payload: GatewayEventPayload | undefined, finalText: string
     return undefined
   }
 
-  const error = coerceGatewayText(payload.error).trim() || finalText || 'Hermes reported an error'
+  const error =
+    coerceGatewayText(payload.error).trim() ||
+    finalText ||
+    brandInline('Hermes reported an error', getRuntimeI18nLocale())
 
   return {
     error,

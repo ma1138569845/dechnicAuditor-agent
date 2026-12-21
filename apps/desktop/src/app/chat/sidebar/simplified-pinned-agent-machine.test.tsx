@@ -60,11 +60,11 @@ it('names the machine of each pinned chat once the agents span several machines'
   const agents = [agent('laptop', 'Laptop'), agent('server', 'Build server')]
 
   expect(pinnedAgentText(agents, [chat('a', 'laptop'), chat('b', 'server')])).toEqual([
-    'Hermes · Laptop',
-    'Hermes · Build server'
+    'DechnicAuditor · Laptop',
+    'DechnicAuditor · Build server'
   ])
 })
 
 it('keeps the plain profile label on a single machine', () => {
-  expect(pinnedAgentText([agent('laptop', 'Laptop', 'Coder')], [chat('a', 'laptop')])).toEqual(['Hermes'])
+  expect(pinnedAgentText([agent('laptop', 'Laptop', 'Coder')], [chat('a', 'laptop')])).toEqual(['DechnicAuditor'])
 })

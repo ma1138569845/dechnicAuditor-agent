@@ -17,6 +17,9 @@
 
 import { atom } from 'nanostores'
 
+import { brandInline } from '@/i18n/brand'
+import { getRuntimeI18nLocale } from '@/i18n/runtime'
+
 export interface QuickEntryState {
   enabled: boolean
   /** null before the first read; the settings row shows a skeleton until then. */
@@ -244,7 +247,9 @@ export function quickEntryResultEvent(result: QuickEntrySubmitResult, submitId: 
   if (isQuickEntryUnconfirmed(result)) {
     return {
       correlationId: result.correlationId,
-      message: result.message || 'Hermes has not confirmed the prompt yet — it may still be delivered.',
+      message:
+        result.message ||
+        brandInline('Hermes has not confirmed the prompt yet — it may still be delivered.', getRuntimeI18nLocale()),
       submitId,
       type: 'submit-unknown'
     }

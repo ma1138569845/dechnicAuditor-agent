@@ -55,6 +55,13 @@
   object-fit: cover;
 }
 
+/* The unbranded default agent wears the custom logo on its white orb; the mark keeps its
+   proportions inside the circle and never takes the duotone tint. */
+.portal-agent-orb-brand {
+  object-fit: contain;
+  pointer-events: none;
+}
+
 /* Orb artwork & mask picker shared by Agent Settings and Bot Mode dialogs. */
 .portal-orb-picker {
   display: flex;

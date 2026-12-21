@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import type { DesktopRosterAgent } from '@/global'
 import { getProfiles, type ProfileScope, profileScopeKey } from '@/hermes'
 import { useI18n } from '@/i18n'
+import { brandName } from '@/i18n/brand'
 import { cn } from '@/lib/utils'
 import { activeGatewayConnectionId } from '@/store/gateway'
 import { $activeGatewayProfile, normalizeProfileKey } from '@/store/profile'
@@ -60,6 +61,7 @@ export function useCapabilityScope({
   fixedProfile?: string
 }): CapabilityScope {
   const redesign = usePortalShell()
+  const { locale } = useI18n()
   const activeProfile = useStore($activeGatewayProfile)
   const { search } = useLocation()
 
@@ -158,10 +160,10 @@ export function useCapabilityScope({
 
     return (profilesData?.profiles ?? []).map(p => ({
       key: p.name,
-      label: p.is_default ? 'Hermes (default)' : p.name,
+      label: p.is_default ? `${brandName(locale)} (default)` : p.name,
       value: p.name
     }))
-  }, [multiConnection, profilesData, rosterData])
+  }, [locale, multiConnection, profilesData, rosterData])
 
   // The selector's current value must match one option's value exactly. On the
   // roster path an ambient (non-override) scope is the active gateway's

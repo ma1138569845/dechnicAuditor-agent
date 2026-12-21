@@ -442,7 +442,7 @@ function buildNotificationOptions(
 /** Flash the tab, then show a browser notification when the user allowed it. True when the browser
  *  took the notification; never rejects. */
 export async function showBrowserNotification(payload: BrowserNotifyPayload): Promise<boolean> {
-  const title = payload.title || 'Hermes'
+  const title = payload.title || 'DechnicAuditor'
 
   flagTabAttention(title)
 

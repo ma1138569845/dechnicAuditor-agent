@@ -68,16 +68,16 @@ describe('useCyclingPlaceholder', () => {
       wrapper
     })
 
-    expect(result.current).toMatchObject({ animated: false, leaving: null, phrase: 'Ask Hermes anything' })
+    expect(result.current).toMatchObject({ animated: false, leaving: null, phrase: 'Ask DechnicAuditor anything' })
 
     act(() => void vi.advanceTimersByTime(9_599))
-    expect(result.current).toMatchObject({ animated: false, leaving: null, phrase: 'Ask Hermes anything' })
+    expect(result.current).toMatchObject({ animated: false, leaving: null, phrase: 'Ask DechnicAuditor anything' })
 
     act(() => void vi.advanceTimersByTime(1))
 
     expect(result.current.animated).toBe(true)
-    expect(result.current.leaving).toBe('Ask Hermes anything')
-    expect(result.current.phrase).toBe('Give Hermes a task')
+    expect(result.current.leaving).toBe('Ask DechnicAuditor anything')
+    expect(result.current.phrase).toBe('Give DechnicAuditor a task')
 
     act(() => void vi.advanceTimersByTime(300))
     expect(result.current.leaving).toBeNull()
@@ -94,7 +94,7 @@ describe('useCyclingPlaceholder', () => {
     rerender({ stopped: true })
     act(() => void vi.advanceTimersByTime(20_000))
 
-    expect(result.current).toMatchObject({ animated: false, leaving: null, phrase: 'Ask Hermes anything' })
+    expect(result.current).toMatchObject({ animated: false, leaving: null, phrase: 'Ask DechnicAuditor anything' })
   })
 
   it('restarts on another scope', () => {
@@ -106,10 +106,10 @@ describe('useCyclingPlaceholder', () => {
     )
 
     act(() => void vi.advanceTimersByTime(9_600))
-    expect(result.current.phrase).toBe('Give Hermes a task')
+    expect(result.current.phrase).toBe('Give DechnicAuditor a task')
 
     rerender({ scopeKey: 'b' })
-    expect(result.current).toMatchObject({ leaving: null, phrase: 'Ask Hermes anything' })
+    expect(result.current).toMatchObject({ leaving: null, phrase: 'Ask DechnicAuditor anything' })
   })
 
   it('stays static under prefers-reduced-motion', () => {
@@ -156,12 +156,12 @@ describe('the chat agent’s name in the rotating placeholder', () => {
     expect(result.current.phrase).toBe('Make a routine with Research')
   })
 
-  it('still reads “Hermes” for the default agent', () => {
+  it('still reads “DechnicAuditor” for the default agent', () => {
     const { result } = renderHook(() => useCyclingPlaceholder({ agent: 'Hermes', scopeKey: 'a', stopped: false }), {
       wrapper
     })
 
-    expect(result.current.phrase).toBe('Ask Hermes anything')
+    expect(result.current.phrase).toBe('Ask DechnicAuditor anything')
   })
 
   it('re-names the line immediately when a split tile belongs to another agent', () => {
@@ -174,7 +174,7 @@ describe('the chat agent’s name in the rotating placeholder', () => {
     expect(result.current.phrase).toBe('Ask Research anything')
 
     rerender({ agent: 'Hermes', scopeKey: 'session-tile:second' })
-    expect(result.current).toMatchObject({ leaving: null, phrase: 'Ask Hermes anything' })
+    expect(result.current).toMatchObject({ leaving: null, phrase: 'Ask DechnicAuditor anything' })
   })
 
   it('resolves the name from each chat’s own profile', () => {
@@ -192,15 +192,15 @@ describe('the chat agent’s name in the rotating placeholder', () => {
     expect(result.current.phrase).toBe('Ask Research anything')
 
     rerender({ profile: 'default', scopeKey: 'session-tile:second' })
-    expect(result.current.phrase).toBe('Ask Hermes anything')
+    expect(result.current.phrase).toBe('Ask DechnicAuditor anything')
   })
 
-  it('uses “Hermes” when the chat reports no agent name', () => {
+  it('uses “DechnicAuditor” when the chat reports no agent name', () => {
     const { result } = renderHook(() => useCyclingPlaceholder({ agent: '   ', scopeKey: 'a', stopped: false }), {
       wrapper
     })
 
-    expect(result.current.phrase).toBe('Ask Hermes anything')
+    expect(result.current.phrase).toBe('Ask DechnicAuditor anything')
   })
 })
 
@@ -345,10 +345,10 @@ describe('PortalComposer placeholder rotation gating (HADESK-878)', () => {
     const $messagesEmpty = atom(true)
     const view = render(<ComposerFixture messagesEmpty={$messagesEmpty} scopeKey={`${NEW_SESSION_DRAFT_KEY}:fresh-1`} />)
 
-    expect(readPlaceholder(view.container)).toEqual({ animated: false, text: 'Ask Hermes anything' })
+    expect(readPlaceholder(view.container)).toEqual({ animated: false, text: 'Ask DechnicAuditor anything' })
 
     act(() => void vi.advanceTimersByTime(9_600))
-    expect(readPlaceholder(view.container).text).toContain('Give Hermes a task')
+    expect(readPlaceholder(view.container).text).toContain('Give DechnicAuditor a task')
     expect(readPlaceholder(view.container).animated).toBe(true)
   })
 
@@ -360,11 +360,11 @@ describe('PortalComposer placeholder rotation gating (HADESK-878)', () => {
     const view = render(<ComposerFixture messagesEmpty={$messagesEmpty} scopeKey={tileId} />)
 
     act(() => void vi.advanceTimersByTime(9_600))
-    expect(readPlaceholder(view.container).text).toContain('Give Hermes a task')
+    expect(readPlaceholder(view.container).text).toContain('Give DechnicAuditor a task')
 
     act(() => $messagesEmpty.set(false))
     act(() => void vi.advanceTimersByTime(30_000))
-    expect(readPlaceholder(view.container)).toEqual({ animated: false, text: 'Ask Hermes anything' })
+    expect(readPlaceholder(view.container)).toEqual({ animated: false, text: 'Ask DechnicAuditor anything' })
   })
 
   it('keeps the placeholder static on an existing chat with messages', () => {
@@ -373,7 +373,7 @@ describe('PortalComposer placeholder rotation gating (HADESK-878)', () => {
     const view = render(<ComposerFixture messagesEmpty={$messagesEmpty} scopeKey="session-42" />)
 
     act(() => void vi.advanceTimersByTime(30_000))
-    expect(readPlaceholder(view.container)).toEqual({ animated: false, text: 'Ask Hermes anything' })
+    expect(readPlaceholder(view.container)).toEqual({ animated: false, text: 'Ask DechnicAuditor anything' })
   })
 
   it('keeps the placeholder static on an existing session even before history hydrates', () => {
@@ -382,7 +382,7 @@ describe('PortalComposer placeholder rotation gating (HADESK-878)', () => {
     const view = render(<ComposerFixture messagesEmpty={$messagesEmpty} scopeKey="session-42" />)
 
     act(() => void vi.advanceTimersByTime(30_000))
-    expect(readPlaceholder(view.container)).toEqual({ animated: false, text: 'Ask Hermes anything' })
+    expect(readPlaceholder(view.container)).toEqual({ animated: false, text: 'Ask DechnicAuditor anything' })
   })
 
   it('stops rotation once a fresh chat receives messages and resumes on a new fresh chat', () => {
@@ -391,18 +391,18 @@ describe('PortalComposer placeholder rotation gating (HADESK-878)', () => {
     const view = render(<ComposerFixture messagesEmpty={$messagesEmpty} scopeKey={`${NEW_SESSION_DRAFT_KEY}:fresh-1`} />)
 
     act(() => void vi.advanceTimersByTime(9_600))
-    expect(readPlaceholder(view.container).text).toContain('Give Hermes a task')
+    expect(readPlaceholder(view.container).text).toContain('Give DechnicAuditor a task')
 
     act(() => $messagesEmpty.set(false))
     act(() => void vi.advanceTimersByTime(30_000))
-    expect(readPlaceholder(view.container)).toEqual({ animated: false, text: 'Ask Hermes anything' })
+    expect(readPlaceholder(view.container)).toEqual({ animated: false, text: 'Ask DechnicAuditor anything' })
 
     act(() => $messagesEmpty.set(true))
     view.rerender(<ComposerFixture messagesEmpty={$messagesEmpty} scopeKey={`${NEW_SESSION_DRAFT_KEY}:fresh-2`} />)
-    expect(readPlaceholder(view.container)).toEqual({ animated: false, text: 'Ask Hermes anything' })
+    expect(readPlaceholder(view.container)).toEqual({ animated: false, text: 'Ask DechnicAuditor anything' })
 
     act(() => void vi.advanceTimersByTime(9_600))
-    expect(readPlaceholder(view.container).text).toContain('Give Hermes a task')
+    expect(readPlaceholder(view.container).text).toContain('Give DechnicAuditor a task')
     expect(readPlaceholder(view.container).animated).toBe(true)
   })
 

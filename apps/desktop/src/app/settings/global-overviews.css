@@ -595,22 +595,22 @@
 }
 
 .gateway-mode-card[data-mode='cloud'] {
-  --gateway-mode-art: url('../../assets/gateway-mode-cloud.avif');
+  --gateway-mode-art: url('../../assets/dechnic-artwork.png');
 }
 
 .gateway-mode-card[data-mode='remote'] {
-  --gateway-mode-art: url('../../assets/gateway-mode-remote.avif');
+  --gateway-mode-art: url('../../assets/dechnic-artwork.png');
 }
 
 .gateway-mode-card[data-mode='ssh'] {
-  --gateway-mode-art: url('../../assets/gateway-mode-ssh.avif');
+  --gateway-mode-art: url('../../assets/dechnic-artwork.png');
 }
 
 .gateway-mode-card[data-mode='local'] {
-  --gateway-mode-art: url('../../assets/gateway-mode-local.avif');
+  --gateway-mode-art: url('../../assets/dechnic-artwork.png');
 }
 
-/* Figma's 64px image slot; the art itself is the mask group around it, 139 x 97 at 135 wide. */
+/* A 64px slot carrying the custom brand mark, 80px square. */
 .gateway-mode-card-art {
   position: relative;
   z-index: -1;
@@ -621,19 +621,11 @@
 .gateway-mode-card-art::before {
   content: '';
   position: absolute;
-  /* token-exempt: Figma's mask group sits 18.36 / 17.19px outside the image slot (18563:12537). */
-  top: -1.074rem;
-  left: -1.1475rem;
-  width: calc(100% + 2.295rem);
-  aspect-ratio: 279 / 194;
-  background: var(--gateway-mode-art) 0 0 / 100% 100% no-repeat;
-  mix-blend-mode: lighten;
-}
-
-:root:not(.dark) .gateway-mode-card-art::before {
-  background: var(--portal-surface-brand);
-  mask: var(--gateway-mode-art) 0 0 / 100% 100% no-repeat luminance;
-  mix-blend-mode: normal;
+  top: -0.75rem;
+  left: -0.5rem;
+  width: 5rem;
+  height: 5rem;
+  background: var(--gateway-mode-art) center / contain no-repeat;
 }
 
 .gateway-mode-card-title {
@@ -1060,23 +1052,9 @@
   position: absolute;
   z-index: -1;
   inset: 0;
-  background: url('../../assets/settings-agent-lattice.avif') -9.55rem 50% / 18.175rem no-repeat;
-  mix-blend-mode: lighten;
-  opacity: 0.8;
-  mask-image: linear-gradient(to right, var(--portal-raw-black) 18%, transparent 56%);
+  background: url('../../assets/dechnic-logo.png') 0.375rem 50% / 2.375rem 2.375rem no-repeat;
+  opacity: 0.95;
   pointer-events: none;
-}
-
-/* Light draws the lattice in the brand colour through its luminance (18563:29459), as the
-   connection-mode cards do: lighten over a white card would leave nothing to see. */
-:root[data-shell='portal']:not(.dark) [data-page-surface] .settings-agent-link::before {
-  background: var(--portal-surface-brand);
-  mix-blend-mode: normal;
-  opacity: 0.55;
-  mask:
-    url('../../assets/settings-agent-lattice.avif') -9.55rem 50% / 18.175rem no-repeat luminance,
-    linear-gradient(to right, var(--portal-raw-black) 8%, transparent 32%);
-  mask-composite: intersect;
 }
 
 :root[data-shell='portal'] [data-page-surface] .settings-agent-link-text {

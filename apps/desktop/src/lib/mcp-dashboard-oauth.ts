@@ -1,5 +1,7 @@
 import { capabilityScoped, type ProfileScope } from '@/api/client'
 import { type McpOAuthFlow, mcpOAuthRpc } from '@/api/mcp'
+import { brandInline } from '@/i18n/brand'
+import { getRuntimeI18nLocale } from '@/i18n/runtime'
 
 import { isMissingRpcMethod } from './gateway-rpc'
 import { hostHas } from './host-capabilities'
@@ -31,12 +33,16 @@ export class McpOAuthCancelled extends Error {
 }
 
 const defaultSleep = (milliseconds: number) => new Promise<void>(resolve => window.setTimeout(resolve, milliseconds))
-const UPDATE_BACKEND = 'Update the Hermes backend to support Desktop MCP OAuth callbacks.'
+const updateBackend = () =>
+  brandInline('Update the Hermes backend to support Desktop MCP OAuth callbacks.', getRuntimeI18nLocale())
 
 export function pinnedCallbackOnBackendHost(serverName: string, redirectUri: string | null, profile?: string): string {
   const flag = profile && profile !== 'default' ? `--profile ${profile} ` : ''
 
-  return `${serverName} signs in through its fixed callback ${redirectUri}, which only the machine running the Hermes backend can receive. Run \`hermes ${flag}mcp login ${serverName}\` on that machine, or update the Hermes backend if it predates Desktop MCP OAuth callbacks.`
+  return brandInline(
+    `${serverName} signs in through its fixed callback ${redirectUri}, which only the machine running the Hermes backend can receive. Run \`hermes ${flag}mcp login ${serverName}\` on that machine, or update the Hermes backend if it predates Desktop MCP OAuth callbacks.`,
+    getRuntimeI18nLocale()
+  )
 }
 
 /** The 'local' connection still routes a profile with its own remote/SSH override to that
@@ -84,9 +90,14 @@ export function isLoopbackCallbackUri(redirectUri: string | null): boolean {
 }
 
 function missingMcpBridgeMessage(): string {
+  const locale = getRuntimeI18nLocale()
+
   return hostHas('webappCopy')
-    ? 'MCP sign-in from a browser on another device is not supported yet. Open Hermes on the computer that runs it, or use the desktop app.'
-    : 'Update Hermes Desktop to support MCP OAuth callbacks.'
+    ? brandInline(
+        'MCP sign-in from a browser on another device is not supported yet. Open Hermes on the computer that runs it, or use the desktop app.',
+        locale
+      )
+    : brandInline('Update Hermes Desktop to support MCP OAuth callbacks.', locale)
 }
 
 /** Remote gateways require the Desktop callback bridge. An explicitly local
@@ -167,7 +178,7 @@ export async function completeMcpDesktopOAuth({
       }
 
       if (listener) {
-        throw new Error(UPDATE_BACKEND)
+        throw new Error(updateBackend())
       }
 
       throw new Error('OAuth server did not provide a local loopback callback URL')
@@ -263,7 +274,7 @@ export async function completeMcpDesktopOAuth({
     }
   } catch (error) {
     if (isMissingRpcMethod(error)) {
-      throw new Error(UPDATE_BACKEND)
+      throw new Error(updateBackend())
     }
 
     throw error

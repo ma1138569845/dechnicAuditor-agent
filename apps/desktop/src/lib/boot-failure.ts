@@ -1,7 +1,7 @@
 import { PORTAL_SHELL_RELEASE_ENABLED } from '@hermes/shared/portal-shell-flag'
 
-// Inlined: the notice shows when renderer assets may not load, so the wing cannot be a second request.
-import wingUrl from '../assets/catalog-wing-retro.svg?inline'
+// Inlined: the notice shows when renderer assets may not load, so the mark cannot be a second request.
+import logoUrl from '../assets/dechnic-logo.png?inline'
 
 import { isTransparentWindow } from './transparent-windows'
 const SHELL_CHOICE_KEY = 'hermes.desktop.agentShell.v1'
@@ -54,48 +54,23 @@ export function readBootPalette(): BootPalette | null {
   }
 }
 
-/** The brand wing, as `.brand-wing` (styles.css) draws it: restated inline because that
- *  stylesheet may be what failed to load. The drawing is optional: a mask that fails to
- *  load paints nothing, and the notice below it stands on its own. */
+/** The custom brand mark, inlined as a data URI because the app's stylesheet may be what failed
+ *  to load. The drawing is optional: if it fails to paint, the notice below it stands on its own. */
 function brandWing(): HTMLElement {
-  const wing = document.createElement('div')
-  wing.setAttribute('aria-hidden', 'true')
-  Object.assign(wing.style, {
-    aspectRatio: '1008.72 / 433.61',
-    color: '#0000f2',
-    flexShrink: '0',
-    isolation: 'isolate',
+  const mark = document.createElement('img')
+  mark.setAttribute('aria-hidden', 'true')
+  mark.alt = ''
+  mark.src = logoUrl
+  mark.draggable = false
+  Object.assign(mark.style, {
+    display: 'block',
+    height: 'auto',
     margin: '0 0 24px',
-    position: 'relative',
-    width: 'min(48rem, 100%, 80vh)'
+    maxWidth: '40vw',
+    width: '7.5rem'
   })
 
-  // The wing in the brand blue, then its green and red fringes: [colour, left %, top %].
-  const layers = [
-    ['currentColor', 48.262, 45.957],
-    ['#79f200', 48.262 + 0.558, 45.957 + 1.296],
-    ['#f20000', 48.262 - 0.928, 45.957 - 0.862]
-  ] as const
-
-  layers.forEach(([background, left, top], index) => {
-    const drawing = document.createElement('div')
-    Object.assign(drawing.style, {
-      ...(index > 0 && { mixBlendMode: 'color-dodge', opacity: '0.45' }),
-      aspectRatio: '78.1 / 156.92',
-      background,
-      left: `${left}%`,
-      mask: `url("${wingUrl}") center / contain no-repeat`,
-      maskMode: 'luminance',
-      position: 'absolute',
-      rotate: '45deg',
-      top: `${top}%`,
-      translate: '-50% -50%',
-      width: '50.142%'
-    })
-    wing.append(drawing)
-  })
-
-  return wing
+  return mark
 }
 
 // Keep this independent of the app graph: its JavaScript or CSS may have failed to load.
@@ -103,7 +78,7 @@ export function showBootFailure(
   error: unknown,
   reload: (url?: string) => void = url => (url ? location.replace(url) : location.reload())
 ): void {
-  console.error('Hermes failed to load', error)
+  console.error('DechnicAuditor failed to load', error)
 
   const root = document.getElementById('root')
 
@@ -141,7 +116,7 @@ export function showBootFailure(
 
   // English is intentional: i18n lives in the app graph that failed to load.
   const heading = document.createElement('h1')
-  heading.textContent = 'Hermes couldn’t load'
+  heading.textContent = 'DechnicAuditor couldn’t load'
   heading.style.cssText = 'color: inherit; font-size: 1.125rem; font-weight: 600; margin: 0'
 
   const message = document.createElement('p')

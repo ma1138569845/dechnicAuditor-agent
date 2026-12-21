@@ -4,8 +4,10 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { useI18n } from '@/i18n'
+import { brandText } from '@/i18n/brand'
 import { prettyName } from '@/lib/text'
 import { cn } from '@/lib/utils'
+import { usePortalShell } from '@/store/shell-variant'
 import type { ConfigFieldSchema } from '@/types/hermes'
 
 import { ComboboxInput } from './combobox-input'
@@ -64,7 +66,8 @@ export function ConfigField({
   descriptionOverride,
   labelOverride
 }: ConfigFieldProps) {
-  const { t } = useI18n()
+  const { locale, t } = useI18n()
+  const redesign = usePortalShell()
   const value = fieldDisplayValue(schemaKey, storedValue)
   const c = t.settings.config
 
@@ -80,13 +83,14 @@ export function ConfigField({
       .normalize('NFC')
       .replace(/[^\p{L}\p{M}\p{N}]+/gu, '')
 
-  const rawDescription = (
+  const promptedDescription = (
     descriptionOverride ??
     fieldCopyForSchemaKey(t.settings.fieldDescriptions, schemaKey) ??
     fieldCopyForSchemaKey(FIELD_DESCRIPTIONS, schemaKey) ??
     schema.description ??
     ''
   ).trim()
+  const rawDescription = redesign ? brandText(promptedDescription, locale) : promptedDescription
 
   const normalizedDesc = normalize(rawDescription)
 
