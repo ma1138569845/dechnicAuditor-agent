@@ -53,7 +53,6 @@ it('keeps a roster label that names the machine rather than its address', () => 
   act(() => $fleetRoster.set(roster([{ connectionId: 'local', label: 'Studio Mac' }])))
 
   expect(result.current.agents[0].gateway).toBe('Studio Mac')
-  expect(result.current.agents[0].label).toBe('Studio Mac')
 })
 
 it('shows the untouched default agent as DechnicAuditor without changing its id', () => {

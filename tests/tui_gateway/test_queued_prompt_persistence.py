@@ -118,7 +118,7 @@ def test_busy_accept_keeps_skill_intent_in_memory_for_the_drained_turn(
 ):
     from tools.skill_intent import SkillWriteIntent, normal_skill_context
 
-    db = SessionDB(db_path=tmp_path / "state.db")
+    db = open_persistence(profile_scope(home=tmp_path))
     sid, key = _desktop_session(monkeypatch, db)
     session = server._sessions[sid]
     learned = normal_skill_context(

@@ -1374,7 +1374,7 @@ describe('Portal sidebar', () => {
 
     const agent = screen.getByRole('group', { name: 'DechnicAuditor · Alpha' })
     expect(within(agent).getByText('Served chat')).toBeTruthy()
-    expect(window.document.querySelectorAll('[data-slot="agent-group"][aria-label="Alpha"]')).toHaveLength(1)
+    expect(screen.getAllByRole('group', { name: / · Alpha$/ })).toHaveLength(1)
 
     fireEvent.click(within(agent).getByRole('button', { name: 'Collapse: DechnicAuditor' }))
     expect($sidebarAgentExpanded.get()).toEqual({ [agentSidebarKey({ connectionId: 'alpha', profile: 'research' })]: false })
