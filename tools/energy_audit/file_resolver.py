@@ -15,14 +15,19 @@ ts_institution_energy_saving.management_files / award_certificate 存放的是
 base_url 未配置时整体跳过，不阻塞报告生成。
 """
 
+from __future__ import annotations
+
 import re
 from pathlib import Path
-from typing import Dict, List
+from typing import TYPE_CHECKING, Dict, List
 
 import requests
 
 from tools.energy_audit._paths import PROJECT_ROOT
 from tools.energy_audit.db_config import get_file_base_url
+
+if TYPE_CHECKING:
+    from tools.energy_audit.pg_query import PgDataQuery
 
 # 仅处理可内嵌的图片类型；其他格式（docx/pdf 等）不下载
 _IMAGE_EXT = ('.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp')
@@ -31,6 +36,8 @@ _IMAGE_EXT = ('.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp')
 _DOC_EXT = ('.pdf', '.docx', '.doc', '.txt', '.md', '.xlsx', '.xls')
 
 _FILE_ID_RE = re.compile(r'\d+')
+_MANAGEMENT_TEXT_EXCERPT_LIMIT = 12000
+_OCR_MAX_PAGES = 20
 
 
 def _cache_dir() -> Path:
@@ -54,7 +61,18 @@ def _cache_file_name(name: str, group_id) -> str:
     return f"{stem}_{group_id}{suffix}"
 
 
-def parse_file_ids(file_ids_str: str) -> List[int]:
+def _diagnostic_url(url: str) -> str:
+    """诊断只保留 URL 路径，去掉可能含签名 token 的 query/fragment。"""
+    return str(url or '').split('?', 1)[0].split('#', 1)[0]
+
+
+def _diagnostic_error(exc: Exception, url: str) -> str:
+    message = str(exc)
+    safe_url = _diagnostic_url(url)
+    return message.replace(str(url), safe_url) if url else message
+
+
+def parse_file_ids(file_ids_str: str) -> list[int]:
     """解析逗号分隔的文件 ID 串 → 去重后的整数列表。
 
     空串 / 非法输入返回 []，不抛异常。
@@ -64,8 +82,8 @@ def parse_file_ids(file_ids_str: str) -> List[int]:
     return sorted({int(m) for m in _FILE_ID_RE.findall(str(file_ids_str))})
 
 
-def resolve_attachment_urls(file_ids: List[int], base_url: str = None,
-                            pg: 'PgDataQuery' = None) -> List[Dict]:
+def resolve_attachment_urls(file_ids: list[int], base_url: str | None = None,
+                            pg: PgDataQuery = None) -> list[dict]:
     """按 group_id 查 ts_attachment，把相对路径拼成完整 URL。
 
     Returns:
@@ -107,7 +125,7 @@ def resolve_attachment_urls(file_ids: List[int], base_url: str = None,
     return result
 
 
-def download_attachment_images(attachments: List[Dict]) -> List[str]:
+def download_attachment_images(attachments: list[dict]) -> list[str]:
     """下载附件图片到本地缓存目录，返回成功下载的本地路径列表。
 
     仅处理图片类型；非图片 / 下载失败项自动跳过，不影响其他附件。
@@ -130,12 +148,12 @@ def download_attachment_images(attachments: List[Dict]) -> List[str]:
             resp.raise_for_status()
             target.write_bytes(resp.content)
             paths.append(str(target))
-        except Exception as e:  # noqa: BLE001 - 附件下载失败不应中断整体流程
+        except Exception as e:
             print(f"[file_resolver] 附件下载失败 {url}: {e}")
     return paths
 
 
-def enrich_energy_saving_images(proj, base_url: str = None, pg: 'PgDataQuery' = None) -> None:
+def enrich_energy_saving_images(proj, base_url: str | None = None, pg: PgDataQuery = None) -> None:
     """为 proj.energy_saving 每条记录解析管理文件 / 获奖证书附件图片。
 
     原地更新 EnergySaving.management_file_images / award_certificate_images
@@ -175,10 +193,18 @@ def enrich_energy_saving_images(proj, base_url: str = None, pg: 'PgDataQuery' = 
         ]
 
 
-def download_attachment_docs(attachments: List[Dict]) -> List[Dict]:
-    """下载非图片文档（PDF/Word/文本）到本地缓存，返回 [{group_id, path, name}]。
+def download_attachment_docs(
+    attachments: list[dict],
+    diagnostics: list[dict] | None = None,
+) -> list[dict]:
+    """下载非图片文档到本地缓存。
 
-    仅处理 _DOC_EXT 类型；图片由 download_attachment_images 单独处理。
+    Returns:
+        成功可用的 ``[{group_id, path, name}]``。
+
+    ``diagnostics`` 传入列表时，会为每个目标附件追加下载状态、缓存路径和错误。
+    这样“目标附件 ID 存在但未下载成功”不再只留在瞬态 stdout，而能随项目落盘，
+    供写作契约和报告审查使用。
     """
     if not attachments:
         return []
@@ -187,39 +213,185 @@ def download_attachment_docs(attachments: List[Dict]) -> List[Dict]:
     for att in attachments:
         url = att.get('url', '')
         name = att.get('name') or str(att.get('group_id', 'file'))
+        record = {
+            'group_id': att.get('group_id'),
+            'name': name,
+            'url': _diagnostic_url(url),
+            'cache_path': '',
+            'download_status': 'pending',
+            'extraction_status': 'not_started',
+            'text_chars': 0,
+            'ocr_used': False,
+            'error': '',
+        }
+        if diagnostics is not None:
+            diagnostics.append(record)
         if not url or not name.lower().endswith(_DOC_EXT):
+            record['download_status'] = 'unsupported_type' if url else 'missing_url'
+            record['error'] = '附件不是可提取文字的文档类型'
             continue
         target = dest / _cache_file_name(name, att.get('group_id'))
+        record['cache_path'] = str(target)
         if not (target.exists() and target.stat().st_size > 0):
             try:
                 resp = requests.get(url, timeout=20)
                 resp.raise_for_status()
+                if not resp.content:
+                    raise ValueError('下载内容为空')
                 target.write_bytes(resp.content)
-            except Exception as e:  # noqa: BLE001
-                print(f"[file_resolver] 文档下载失败 {url}: {e}")
+            except Exception as e:
+                error_text = _diagnostic_error(e, url)
+                record['download_status'] = 'download_failed'
+                record['error'] = error_text
+                print(
+                    f"[file_resolver] 文档下载失败 {name} "
+                    f"(group_id={att.get('group_id')}): {error_text}"
+                )
                 continue
+            record['download_status'] = 'downloaded'
+        else:
+            record['download_status'] = 'cached'
         docs.append({'group_id': att['group_id'], 'path': str(target), 'name': name})
     return docs
 
 
-def extract_doc_text(path: str) -> str:
-    """提取文档文字：PDF→pymupdf，docx/doc→python-docx，txt/md→直接读。"""
+def _extract_pdf_text_layer(path: str) -> str:
+    """提取 PDF 文字层；扫描件返回空串。"""
+    import pymupdf
+
+    doc = pymupdf.open(str(path))
+    try:
+        return '\n'.join(page.get_text() for page in doc)
+    finally:
+        doc.close()
+
+
+def _ocr_pdf_document(path: str):
+    """对无文字层 PDF 做逐页 OCR，返回 ``(text, engine, error)``。
+
+    优先使用 ``rapidocr_onnxruntime``（部署参考依赖），不可用时降级
+    ``pytesseract``。两者都未安装/不可运行则返回明确错误，由调用方落盘。
+    """
+    errors = []
+
+    try:
+        import numpy as np
+        import pymupdf
+        from PIL import Image
+        from rapidocr_onnxruntime import RapidOCR
+
+        engine = RapidOCR()
+        collected = []
+        doc = pymupdf.open(str(path))
+        try:
+            for page_no, page in enumerate(doc):
+                if page_no >= _OCR_MAX_PAGES:
+                    break
+                pix = page.get_pixmap(matrix=pymupdf.Matrix(2, 2), alpha=False)
+                image = Image.frombytes(
+                    'RGB',
+                    (pix.width, pix.height),
+                    pix.samples,
+                )
+                result, _ = engine(np.asarray(image))
+                if result:
+                    page_lines = [
+                        str(item[1]).strip()
+                        for item in result
+                        if len(item) > 1 and str(item[1]).strip()
+                    ]
+                    if page_lines:
+                        collected.append('\n'.join(page_lines))
+        finally:
+            doc.close()
+        text = '\n\n'.join(collected).strip()
+        if text:
+            return text, 'rapidocr', ''
+        errors.append('RapidOCR 未识别到文字')
+    except Exception as exc:
+        errors.append(f'RapidOCR 不可用: {exc}')
+
+    try:
+        import pymupdf
+        import pytesseract
+        from PIL import Image
+
+        collected = []
+        doc = pymupdf.open(str(path))
+        try:
+            for page_no, page in enumerate(doc):
+                if page_no >= _OCR_MAX_PAGES:
+                    break
+                pix = page.get_pixmap(matrix=pymupdf.Matrix(2, 2), alpha=False)
+                image = Image.frombytes(
+                    'RGB',
+                    (pix.width, pix.height),
+                    pix.samples,
+                )
+                try:
+                    text = pytesseract.image_to_string(image, lang='chi_sim+eng')
+                except Exception:
+                    text = pytesseract.image_to_string(image)
+                if text.strip():
+                    collected.append(text.strip())
+        finally:
+            doc.close()
+        text = '\n\n'.join(collected).strip()
+        if text:
+            return text, 'pytesseract', ''
+        errors.append('pytesseract 未识别到文字')
+    except Exception as exc:
+        errors.append(f'pytesseract 不可用: {exc}')
+
+    return '', '', '；'.join(errors) or '未安装可用的 OCR 引擎'
+
+
+def extract_doc_text_with_meta(path: str) -> dict:
+    """提取文档文字并返回可持久化的处理元数据。
+
+    PDF 先取文字层；文字层为空时自动 OCR。返回字段：
+    ``text`` / ``status`` / ``ocr_used`` / ``engine`` / ``error``。
+    """
+    result = {
+        'text': '',
+        'status': '',
+        'ocr_used': False,
+        'engine': '',
+        'error': '',
+    }
     low = str(path).lower()
+    if not Path(path).is_file():
+        result['status'] = 'extract_failed'
+        result['error'] = '附件本地缓存不存在'
+        return result
     try:
         if low.endswith('.pdf'):
-            import pymupdf
-            doc = pymupdf.open(str(path))
-            try:
-                return '\n'.join(page.get_text() for page in doc)
-            finally:
-                doc.close()
+            text = _extract_pdf_text_layer(path)
+            if text.strip():
+                result.update(text=text, status='text_layer')
+                return result
+            text, engine, error = _ocr_pdf_document(path)
+            if text.strip():
+                result.update(
+                    text=text,
+                    status='ocr',
+                    ocr_used=True,
+                    engine=engine,
+                )
+            else:
+                result.update(status='extract_failed', error=error)
+            return result
         if low.endswith(('.docx', '.doc')):
             import docx
             d = docx.Document(str(path))
-            return '\n'.join(p.text for p in d.paragraphs if p.text.strip())
+            text = '\n'.join(p.text for p in d.paragraphs if p.text.strip())
+            result.update(text=text, status='text_layer')
+            return result
         if low.endswith(('.txt', '.md')):
             with open(str(path), encoding='utf-8', errors='replace') as f:
-                return f.read()
+                text = f.read()
+            result.update(text=text, status='text_layer')
+            return result
         if low.endswith(('.xlsx', '.xls')):
             import openpyxl
             wb = openpyxl.load_workbook(str(path), read_only=True, data_only=True)
@@ -231,13 +403,21 @@ def extract_doc_text(path: str) -> str:
                     if cells:
                         lines.append(' | '.join(cells))
             wb.close()
-            return '\n'.join(lines)
-    except Exception as e:  # noqa: BLE001
+            result.update(text='\n'.join(lines), status='text_layer')
+            return result
+        result.update(status='unsupported_type', error='不支持的文档类型')
+    except Exception as e:
         print(f"[file_resolver] 文档文字提取失败 {path}: {e}")
-    return ''
+        result.update(status='extract_failed', error=str(e))
+    return result
 
 
-def enrich_meter_ledger(proj, base_url: str = None, pg: 'PgDataQuery' = None) -> None:
+def extract_doc_text(path: str) -> str:
+    """兼容接口：只返回文档文字。"""
+    return str(extract_doc_text_with_meta(path).get('text') or '')
+
+
+def enrich_meter_ledger(proj, base_url: str | None = None, pg: PgDataQuery = None) -> None:
     """计量器具台账附件（ts_institution_energy_meter.ledger_files）：
 
     下载台账文档 → 提取文字 → 回填 proj.metering.ledger_text，供 author 4.2
@@ -268,19 +448,18 @@ def enrich_meter_ledger(proj, base_url: str = None, pg: 'PgDataQuery' = None) ->
         pass
 
 
-def enrich_management_info(proj, base_url: str = None, pg: 'PgDataQuery' = None) -> None:
+def enrich_management_info(proj, base_url: str | None = None, pg: PgDataQuery = None) -> None:
     """有能源管理制度（energy_management==1）且有制度文件时：
     下载制度文档 → 提取文字 → LLM 提炼，回填 proj.management。
 
     - management_org      ← 3.1 机构职责
     - management_policy   ← 3.2 目标与方针（合并为一段）
 
-    任何一步失败/缺 key 都静默跳过，保留报告生成器的兜底文案，不阻塞流程。
+    任何一步失败都不向正文写入“制度不存在”的推断：把附件状态和错误落盘，
+    并将已提取的制度原文节选留给写作阶段。只有全文提炼成功时才回填
+    management_org / management_policy；缺 LLM 时仍可由作者读取原文节选。
     """
     if not proj.energy_saving:
-        return
-    base_url = (base_url or get_file_base_url()).rstrip('/')
-    if not base_url:
         return
 
     # 取最新一条「有制度」且带制度文件的记录
@@ -293,27 +472,109 @@ def enrich_management_info(proj, base_url: str = None, pg: 'PgDataQuery' = None)
     if not target:
         return
 
+    proj.management.source_energy_saving_year = target.statistical_year or 0
+    proj.management.source_management_flag = target.energy_management
+    proj.management.source_management_files = target.management_files or ''
+
     ids = parse_file_ids(target.management_files)
     if not ids:
+        proj.management.attachment_processing_status = 'no_attachment'
+        return
+
+    base_url = (base_url or get_file_base_url()).rstrip('/')
+    if not base_url:
+        proj.management.attachment_processing_status = 'source_unavailable'
+        print(
+            "[file_resolver] 管理制度附件已登记，但未配置文件访问地址，"
+            "无法下载提取"
+        )
         return
 
     atts = resolve_attachment_urls(ids, base_url=base_url, pg=pg)
-    docs = download_attachment_docs(atts)
+    diagnostics = proj.management.attachment_diagnostics
+    diagnostics.clear()
+    found_ids = {int(att['group_id']) for att in atts}
+    for fid in ids:
+        if fid not in found_ids:
+            diagnostics.append({
+                'group_id': fid,
+                'name': '',
+                'url': '',
+                'cache_path': '',
+                'download_status': 'not_found',
+                'extraction_status': 'not_started',
+                'text_chars': 0,
+                'ocr_used': False,
+                'error': '附件组 ID 在 ts_attachment 中未解析到文件',
+            })
+
+    proj.management.source_attachment_names = [
+        str(att.get('name') or att.get('group_id')) for att in atts
+    ]
+    docs = download_attachment_docs(atts, diagnostics=diagnostics)
     if not docs:
+        statuses = {row.get('download_status') for row in diagnostics}
+        proj.management.attachment_processing_status = (
+            'download_failed'
+            if 'download_failed' in statuses
+            else 'resolve_failed'
+            if 'not_found' in statuses and len(statuses) == 1
+            else 'unsupported_type'
+        )
+        print(
+            "[file_resolver] 管理制度附件未进入文字提取："
+            f"{proj.management.attachment_processing_status}"
+        )
         return
 
-    texts = [t for t in (extract_doc_text(d['path']) for d in docs) if t and t.strip()]
+    diag_by_id = {row.get('group_id'): row for row in diagnostics}
+    texts = []
+    ocr_used = False
+    for doc in docs:
+        meta = extract_doc_text_with_meta(doc['path'])
+        diag = diag_by_id.get(doc['group_id'])
+        if diag is not None:
+            diag['extraction_status'] = meta.get('status') or 'extract_failed'
+            diag['text_chars'] = len(str(meta.get('text') or ''))
+            diag['ocr_used'] = bool(meta.get('ocr_used'))
+            diag['error'] = str(meta.get('error') or '')
+        ocr_used = ocr_used or bool(meta.get('ocr_used'))
+        if str(meta.get('text') or '').strip():
+            texts.append(str(meta['text']))
     if not texts:
+        proj.management.attachment_processing_status = 'extract_failed'
+        print("[file_resolver] 管理制度附件已下载，但未提取到可读文字")
         return
 
-    from tools.energy_audit.llm_client import summarize_management_docs
-    unit = (getattr(getattr(proj, 'base', None), 'unit_short', '')
-            or getattr(getattr(proj, 'base', None), 'unit_name', ''))
-    res = summarize_management_docs(texts, unit)
-    if not res:
+    full_text = '\n\n'.join(texts)
+    proj.management.management_document_chars = len(full_text)
+    proj.management.management_document_excerpt = (
+        full_text[:_MANAGEMENT_TEXT_EXCERPT_LIMIT].strip()
+    )
+    proj.management.management_document_ocr_used = ocr_used
+    partial = any(
+        row.get('download_status') not in {'downloaded', 'cached'}
+        or row.get('extraction_status') not in {'text_layer', 'ocr'}
+        for row in diagnostics
+    )
+    proj.management.attachment_processing_status = (
+        'text_extracted_partial' if partial else 'text_extracted'
+    )
+
+    try:
+        from tools.energy_audit.llm_client import summarize_management_docs
+
+        unit = (getattr(getattr(proj, 'base', None), 'unit_short', '')
+                or getattr(getattr(proj, 'base', None), 'unit_name', ''))
+        res = summarize_management_docs(texts, unit)
+    except Exception as exc:
+        print(f"[file_resolver] 管理制度全文提炼不可用，保留原文节选: {exc}")
         return
 
-    if res.get('org'):
-        proj.management.management_org = res['org']
-    if res.get('goals_policy'):
-        proj.management.management_policy = res['goals_policy']
+    if res:
+        if res.get('org'):
+            proj.management.management_org = res['org']
+        if res.get('goals_policy'):
+            proj.management.management_policy = res['goals_policy']
+        if res.get('org') or res.get('goals_policy'):
+            proj.management.attachment_processing_status = 'processed'

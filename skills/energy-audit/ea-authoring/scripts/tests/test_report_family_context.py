@@ -51,6 +51,11 @@ def write_project(
     buildings: list[dict] | None = None,
     base_period: str | None = None,
     energy_yearly: list[dict] | None = None,
+    audit_start: str = "2025年6月",
+    audit_end: str = "2025年7月",
+    audit_period: str = "2022年1月—2024年12月",
+    data_start: str = "2022-01-01",
+    data_end: str = "2024-12-31",
 ):
     (path / "chapter_md").mkdir(parents=True)
     if unit_func is None:
@@ -77,6 +82,11 @@ def write_project(
             "people_count": 1238,
             "institution_category": "科研办公",
             "base_period": base_period or "",
+            "audit_start": audit_start,
+            "audit_end": audit_end,
+            "audit_period": audit_period,
+            "data_start": data_start,
+            "data_end": data_end,
         },
         "buildings": buildings or [],
         "energy_yearly": energy_yearly or [],
@@ -138,6 +148,140 @@ def write_project(
 
 
 class WritingContextFamilyTests(unittest.TestCase):
+    def test_writing_context_does_not_suggest_platform_management_language(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp)
+            write_project(project, unit_type="公共建筑", province="浙江")
+
+            code = WRITING_CONTEXT.main([str(project), "--quiet"])
+
+            self.assertEqual(code, 0)
+            context = (project / "chapter_md" / "_context.md").read_text(
+                encoding="utf-8"
+            )
+            for term in (
+                "平台登记",
+                "平台未登记",
+                "未登记",
+                "待平台补录",
+                "系统数据",
+            ):
+                self.assertNotIn(term, context)
+
+    def test_writing_context_injects_management_attachment_truth_gate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp)
+            write_project(project, unit_type="公共建筑", province="浙江")
+            data_path = project / "data.json"
+            data = json.loads(data_path.read_text(encoding="utf-8"))
+            data["energy_saving"] = [
+                {
+                    "statistical_year": 2024,
+                    "energy_management": 1,
+                    "management_files": "2127275371533201408",
+                }
+            ]
+            data["management"] = {
+                "source_energy_saving_year": 2024,
+                "source_management_flag": 1,
+                "source_management_files": "2127275371533201408",
+                "source_attachment_names": ["水电费管理办法.pdf"],
+                "attachment_processing_status": "extract_failed",
+                "attachment_diagnostics": [
+                    {
+                        "group_id": 2127275371533201408,
+                        "name": "水电费管理办法.pdf",
+                        "download_status": "downloaded",
+                        "extraction_status": "extract_failed",
+                        "text_chars": 0,
+                        "ocr_used": False,
+                        "error": "扫描件无可提取文字层",
+                    }
+                ],
+            }
+            data_path.write_text(
+                json.dumps(data, ensure_ascii=False),
+                encoding="utf-8",
+            )
+
+            code = WRITING_CONTEXT.main([str(project), "--quiet"])
+
+            self.assertEqual(code, 0)
+            context = (project / "chapter_md" / "_context.md").read_text(
+                encoding="utf-8"
+            )
+            self.assertIn("第3章管理事实（硬约束）", context)
+            self.assertIn("水电费管理办法.pdf", context)
+            self.assertIn("不得写“未见制度”“未建立制度”", context)
+            self.assertIn("不得据此写机构、岗位、目标或制度不存在的否定结论", context)
+
+    def test_writing_context_injects_extracted_management_text(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp)
+            write_project(project, unit_type="公共建筑", province="浙江")
+            data_path = project / "data.json"
+            data = json.loads(data_path.read_text(encoding="utf-8"))
+            data["energy_saving"] = [
+                {
+                    "statistical_year": 2024,
+                    "energy_management": 1,
+                    "management_files": "2127275371533201408",
+                }
+            ]
+            data["management"] = {
+                "source_energy_saving_year": 2024,
+                "source_management_flag": 1,
+                "source_management_files": "2127275371533201408",
+                "source_attachment_names": ["水电费管理办法.pdf"],
+                "attachment_processing_status": "text_extracted",
+                "management_document_excerpt": (
+                    "第一条 后勤保障部门负责水电费统计与节能监督。"
+                ),
+                "management_document_chars": 25,
+            }
+            data_path.write_text(
+                json.dumps(data, ensure_ascii=False),
+                encoding="utf-8",
+            )
+
+            code = WRITING_CONTEXT.main([str(project), "--quiet"])
+
+            self.assertEqual(code, 0)
+            context = (project / "chapter_md" / "_context.md").read_text(
+                encoding="utf-8"
+            )
+            self.assertIn("制度原文节选", context)
+            self.assertIn("后勤保障部门负责水电费统计与节能监督", context)
+
+    def test_writing_context_flags_legacy_management_attachment_without_status(
+        self,
+    ):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp)
+            write_project(project, unit_type="公共建筑", province="浙江")
+            data_path = project / "data.json"
+            data = json.loads(data_path.read_text(encoding="utf-8"))
+            data["energy_saving"] = [
+                {
+                    "statistical_year": 0,
+                    "energy_management": 1,
+                    "management_files": "2127275371533201408",
+                }
+            ]
+            data_path.write_text(
+                json.dumps(data, ensure_ascii=False),
+                encoding="utf-8",
+            )
+
+            code = WRITING_CONTEXT.main([str(project), "--quiet"])
+
+            self.assertEqual(code, 0)
+            context = (project / "chapter_md" / "_context.md").read_text(
+                encoding="utf-8"
+            )
+            self.assertIn("2127275371533201408", context)
+            self.assertIn("附件尚未进入文字提取", context)
+
     def test_indicators_family_cannot_override_data_json_route(self):
         with tempfile.TemporaryDirectory() as tmp:
             project = Path(tmp)
@@ -318,6 +462,57 @@ class WritingContextFamilyTests(unittest.TestCase):
             self.assertNotIn("建筑外窗类型", section)
             self.assertNotIn("ADDRESS_x", section)
             self.assertIn("缺失字段：建筑地址", section)
+
+    def test_zhejiang_public_building_context_blocks_invalid_audit_time(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp)
+            write_project(
+                project,
+                unit_type="公共建筑",
+                province="浙江",
+                audit_start="无法解析的起始时间",
+                audit_end="2026年11月",
+                audit_period="2023年1月—2025年12月",
+            )
+
+            stdout = io.StringIO()
+            with redirect_stdout(stdout):
+                code = WRITING_CONTEXT.main([str(project), "--quiet"])
+
+            self.assertEqual(code, 1)
+            self.assertIn("不得改用 audit_period", stdout.getvalue())
+
+    def test_zhejiang_public_building_context_keeps_period_fields_separate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp)
+            write_project(
+                project,
+                unit_type="公共建筑",
+                province="浙江",
+                audit_start="2026年9月",
+                audit_end="2026年11月",
+                audit_period="2030年1月—2031年12月",
+                data_start="2023-01-01",
+                data_end="2025-12-31",
+                base_period="2025年1月—2025年6月",
+            )
+
+            code = WRITING_CONTEXT.main([str(project), "--quiet"])
+
+            self.assertEqual(code, 0)
+            context = (project / "chapter_md" / "_context.md").read_text(
+                encoding="utf-8"
+            )
+            self.assertIn("审计时间：2026年9月—2026年11月", context)
+            self.assertIn(
+                "审计周期：2023年1月1日—2025年12月31日",
+                context,
+            )
+            self.assertIn(
+                "基准期：2025年1月1日—2025年6月30日",
+                context,
+            )
+            self.assertNotIn("审计时间：2030年1月—2031年12月", context)
 
     def test_zhejiang_public_institution_context_omits_public_building_table_contract(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -645,6 +840,27 @@ class AssemblyFamilyContractTests(unittest.TestCase):
 
 
 class PublicBuildingAssertionContractTests(unittest.TestCase):
+    def test_docx_asserts_loads_project_data_from_report_ancestor(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp)
+            write_project(
+                project,
+                unit_type="公共建筑",
+                province="浙江",
+                audit_start="2026年9月",
+                audit_end="2026年11月",
+            )
+            output = project / "output"
+            output.mkdir()
+
+            data = DOCX_ASSERTS.load_project_data_for_docx(
+                str(output / "report.docx")
+            )
+
+            self.assertIsNotNone(data)
+            self.assertEqual(data["base"]["audit_start"], "2026年9月")
+            self.assertEqual(data["base"]["audit_end"], "2026年11月")
+
     def test_760_native_fraction_formula_is_accepted(self):
         formula_xml = (
             "<m:oMath>"
@@ -777,6 +993,66 @@ class PublicBuildingAssertionContractTests(unittest.TestCase):
         self.assertTrue(checks["pb_ch1_period"], details)
         self.assertTrue(checks["pb_ch1_basis_list"], details)
         self.assertTrue(checks["pb_ch1_research_compact"], details)
+
+    def test_public_building_ch1_rejects_audit_period_as_audit_time(self):
+        text = (
+            "第1章 能源审计执行概要 1.3 审计周期 "
+            "审计时间 2030年1月—2031年12月 "
+            "审计周期 2023年1月1日—2025年12月31日 "
+            "基准期 2025年1月1日—2025年6月30日 "
+            "1.6 审计依据 "
+            "《行政机关、场馆能耗定额及计算方法》（DB33/T 736-2021） "
+            "《公共建筑节能改造技术规范》（JGJ 176-2009） "
+            "调研资料及其他相关资料。 "
+            "第2章 建筑概况 "
+            "6.1 用电系统运行分析 6.2 用水系统运行分析 6.3 其他用能系统运行分析 "
+            "5.3.1 单位建筑面积能耗 5.3.2 常规用能系统单位建筑面积电耗 "
+            "5.3.3 人均综合能耗 5.3.4 人均电耗 5.3.5 单位用水量 "
+            "0.1229 DB33/T 736-2021 "
+            "附录1：建筑能耗数据信息表 附录2：各种能源折标准煤参考系数"
+        )
+        expected_periods = {
+            "audit_time": "2026年9月—2026年11月",
+            "audit_cycle": "2023年1月1日—2025年12月31日",
+            "base_period": "2025年1月1日—2025年6月30日",
+        }
+
+        checks, details = DOCX_ASSERTS.public_building_checks(
+            text, expected_periods=expected_periods
+        )
+
+        self.assertFalse(checks["pb_ch1_period"], details)
+        self.assertIn("2026年9月—2026年11月", details["pb_ch1_period"])
+
+    def test_public_building_ch1_accepts_period_values_from_data(self):
+        text = (
+            "第1章 能源审计执行概要 1.3 审计周期 "
+            "审计时间 2026年9月—2026年11月 "
+            "审计周期 2023年1月1日—2025年12月31日 "
+            "基准期 2025年1月1日—2025年6月30日 "
+            "部分年度数据仅用于说明投用初期情况。 "
+            "1.6 审计依据 "
+            "《行政机关、场馆能耗定额及计算方法》（DB33/T 736-2021） "
+            "《公共建筑节能改造技术规范》（JGJ 176-2009） "
+            "调研资料及其他相关资料。 "
+            "第2章 建筑概况 "
+            "6.1 用电系统运行分析 6.2 用水系统运行分析 6.3 其他用能系统运行分析 "
+            "5.3.1 单位建筑面积能耗 5.3.2 常规用能系统单位建筑面积电耗 "
+            "5.3.3 人均综合能耗 5.3.4 人均电耗 5.3.5 单位用水量 "
+            "0.1229 DB33/T 736-2021 "
+            "附录1：建筑能耗数据信息表 附录2：各种能源折标准煤参考系数"
+        )
+        expected_periods = {
+            "audit_time": "2026年9月—2026年11月",
+            "audit_cycle": "2023年1月1日—2025年12月31日",
+            "base_period": "2025年1月1日—2025年6月30日",
+        }
+
+        checks, details = DOCX_ASSERTS.public_building_checks(
+            text, expected_periods=expected_periods
+        )
+
+        self.assertTrue(checks["pb_ch1_period"], details)
 
     def test_public_building_ch1_contract_rejects_bare_hotel_standard_id(self):
         text = (

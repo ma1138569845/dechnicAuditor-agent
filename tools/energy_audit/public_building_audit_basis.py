@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import calendar
 from dataclasses import dataclass
+from datetime import date, datetime
 import re
 from typing import Any, Mapping, Sequence
 
@@ -333,15 +334,82 @@ def format_full_period(value: Any) -> str:
     return _text(value)
 
 
-def format_month_range(start: Any, end: Any) -> str:
-    """Format separate ``YYYY-MM`` values as a Chinese month range."""
-    start_text = _text(start)
-    end_text = _text(end)
-    start_match = re.fullmatch(r"(\d{4})-(\d{1,2})", start_text)
-    end_match = re.fullmatch(r"(\d{4})-(\d{1,2})", end_text)
-    if not (start_match and end_match):
-        return ""
-    return (
-        f"{int(start_match.group(1))}年{int(start_match.group(2))}月"
-        f"—{int(end_match.group(1))}年{int(end_match.group(2))}月"
+def _year_month_parts(value: Any) -> tuple[int, int | None] | None:
+    if isinstance(value, datetime):
+        return value.year, value.month
+    if isinstance(value, date):
+        return value.year, value.month
+
+    text = _text(value)
+    chinese = re.fullmatch(
+        r"(\d{4})年(?:(\d{1,2})月)?(?:(\d{1,2})日)?",
+        text,
     )
+    if chinese:
+        year = int(chinese.group(1))
+        month = int(chinese.group(2)) if chinese.group(2) else None
+        day = int(chinese.group(3)) if chinese.group(3) else None
+        if month is not None and not 1 <= month <= 12:
+            return None
+        if day is not None:
+            if month is None or not 1 <= day <= _month_end(year, month):
+                return None
+        return year, month
+
+    iso = re.fullmatch(
+        r"(\d{4})[-/.](\d{1,2})(?:[-/.](\d{1,2}))?",
+        text,
+    )
+    if iso:
+        year = int(iso.group(1))
+        month = int(iso.group(2))
+        day = int(iso.group(3)) if iso.group(3) else None
+        if not 1 <= month <= 12:
+            return None
+        if day is not None and not 1 <= day <= _month_end(year, month):
+            return None
+        return year, month
+    return None
+
+
+def format_month_range(start: Any, end: Any) -> str:
+    """Normalize separate start/end values to a Chinese month range."""
+    start_parts = _year_month_parts(start)
+    end_parts = _year_month_parts(end)
+    if not (start_parts and end_parts):
+        return ""
+
+    def render(parts: tuple[int, int | None]) -> str:
+        year, month = parts
+        return f"{year}年{month}月" if month is not None else f"{year}年"
+
+    return f"{render(start_parts)}—{render(end_parts)}"
+
+
+def normalize_public_building_periods(
+    base: Mapping[str, Any] | None,
+) -> dict[str, str]:
+    """Return the three independent 1.3 period values from project data."""
+    source = _mapping(base)
+    audit_time = format_month_range(
+        source.get("audit_start"),
+        source.get("audit_end"),
+    )
+
+    data_start = _text(source.get("data_start"))
+    data_end = _text(source.get("data_end"))
+    audit_cycle = format_full_period(
+        f"{data_start}—{data_end}"
+        if data_start and data_end
+        else source.get("audit_period")
+    )
+
+    base_period = format_full_period(source.get("base_period"))
+    if not base_period and data_end[:4].isdigit():
+        base_period = format_full_period(data_end[:4])
+
+    return {
+        "audit_time": audit_time,
+        "audit_cycle": audit_cycle,
+        "base_period": base_period,
+    }

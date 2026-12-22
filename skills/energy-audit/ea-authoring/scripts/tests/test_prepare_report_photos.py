@@ -502,6 +502,12 @@ class Chapter6FieldCaptionTests(unittest.TestCase):
                     "province": "浙江",
                     "unit_func": "zj_hotel",
                     "children_func": "zj_hotel_5",
+                    "audit_start": "2026年9月",
+                    "audit_end": "2026年11月",
+                    "audit_period": "2023年1月—2025年12月",
+                    "data_start": "2023-01-01",
+                    "data_end": "2025-12-31",
+                    "base_period": "2025年1月—2025年12月",
                 },
                 "public_building": {"subtype": "hotel"},
                 "images": [{

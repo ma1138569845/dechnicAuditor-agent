@@ -21,9 +21,9 @@ python skills/energy-audit/energy-audit-report/scripts/build_energy_audit_docx.p
 python skills/energy-audit/energy-audit-report/scripts/finalize_energy_audit_pdf.py \
     --project-dir <项目目录> [--no-seal] [--seal-text 审计机构名]
 
-## ③ 交付断言（每份必跑；docx 级 **15 项**硬检查 + 给 `--pdf` 时追加 **2 项** PDF 级：前置页清洁 / 页脚编号序列）
+## ③ 交付断言（每份必跑；docx 级 **16 项**硬检查 + 给 `--pdf` 时追加 **2 项** PDF 级：前置页清洁 / 页脚编号序列）
 
-> 计数以**实跑输出**为准（2026-09-22 实测：带 `--pdf` 打 17 行 `[OK]` = 15 + 2）。
+> 计数以**实跑输出**为准（2026-11-10 结构口径：带 `--pdf` 打 18 行 `[OK]` = 16 + 2；新增项 `no_platform_language` 为第1—8章全文 P0）。
 > 注意 `pdf_footer_from_1` 是**失败时才出现的诊断键**，不算独立检查项——照代码里的赋值个数去数会多数一项（本轮就踩过）。
 python skills/energy-audit/energy-audit-report/scripts/ea_docx_asserts.py \
     <报告.docx> [--pdf <报告.pdf>] [--expect pages=45]
@@ -201,11 +201,11 @@ officecli set report.docx '/body/table[K]/col[2]' --prop width=5cm
 **动态编号规则（2026-09-05 用户确认）**：若无发票相关附件照片，则**没有附录3**，后续附录序号依次前移（附录4→附录3、附录5→附录4、附录6→附录5、附录7→附录6），即无发票时共 6 个附录。编写时先查 `proj.images` 是否有'缴费发票'分类照片再定编号，全文引用的附录编号须与实际编号一致。
 
 追加表格格式：Table Grid 样式、12pt 宋体居中、行高 1.01cm（officecli set 实现）。
-无数据的附录列标题 + "待补充"，不编造。
+无数据的附录列标题 + `【待补充数据】`，并登记 `missing_items.json`，不编造。
 
 ### 4. 组装后数值断言（必做）
 
-对 .docx 全文（段落+表格）做关键数值断言，与 DB 计算值逐一比对（走 `tools/energy_audit/report_qa.py`；装配主链另跑 `ea_docx_asserts.py` 的 15 项结构/格式断言）：
+对 .docx 全文（段落+表格）做关键数值断言，与 DB 计算值逐一比对（走 `tools/energy_audit/report_qa.py`；装配主链另跑 `ea_docx_asserts.py` 的 16 项结构/格式断言）：
 电量/水量/气量/热量/油量三年值、五项指标值（含供暖）、费用合计、同比率、定额三档值、
 用能人数、建筑面积、热价。再扫残留占位符——"测试"命中先确认是否"水平衡测试"
 等专业术语，"待补充"应为真实缺失数据（建筑外窗/保温/消防、附件等）。

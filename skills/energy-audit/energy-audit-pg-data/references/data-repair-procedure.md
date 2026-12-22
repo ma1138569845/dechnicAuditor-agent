@@ -64,7 +64,7 @@ ORDER BY m.year, m.data_type, m.energy_code, d.period_code
 - 正确做法：草稿优先取用（草稿=最新编辑数据）；同组存在不同值时输出 conflicts 告警清单，
   写入采集产物（如 data.json.collection_report.conflicts）供 V1 检查点消费，不静默消解
 - 采集产物须落地人员名单（ts_project_audit_user/audited_user 查了要写进输出——
-  实测"查了没落地"导致封面人员表【待补充】）
+  实测"查了没落地"导致封面人员表【待补充数据】）
 
 ## 6. 验证清单
 

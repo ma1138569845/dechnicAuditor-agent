@@ -14,7 +14,7 @@ from pathlib import Path
 from datetime import datetime
 from typing import Dict, List, Optional, Tuple
 
-from tools.energy_audit._paths import PROJECT_ROOT  # noqa: F401
+from tools.energy_audit._paths import PROJECT_ROOT
 
 from tools.energy_audit.chart_utils import setup_chart_font, chart_text
 
@@ -31,6 +31,24 @@ from tools.energy_audit.indicators import (
     COEFFICIENTS,
 )
 from tools.energy_audit.institution_org_map import (org_type_for as _org_type_for, special_note_for as _special_note_for)
+from tools.energy_audit.chapter5_53_templates import (
+    MEDICAL_ELECTRICITY_NOTE,
+    MEDICAL_WATER_NOTE,
+    SERVICE_WATER_NOTE,
+    annual_people_sentence,
+    conclusion_sentence,
+    electricity_template,
+    heating_template,
+    missing_input_sentence,
+    non_heating_template,
+    people_composition_sentence,
+    per_capita_template,
+    render_template_block,
+    resolve_profile,
+    special_energy_note,
+    standard_for,
+    water_template,
+)
 
 # 能源类型中英文映射（使用 indicators 中的标准 key）
 _ENERGY_CN_MAP = {
@@ -203,7 +221,7 @@ def load_from_user(config: dict) -> dict:
 # ============================================================
 
 def _convert_to_yearly_energy_data(energy_data: dict, config: dict,
-                                   cost_data: Optional[dict] = None) -> List[YearlyEnergyData]:
+                                   cost_data: Optional[dict] = None) -> list[YearlyEnergyData]:
     """把 chapter5_agent 的 energy_data / cost_data 结构转换为 indicators.YearlyEnergyData 列表。
 
     cost_data（万元）一并注入 *_cost_wan 字段，供 5.4.2 费用基准按「三条规则」判定
@@ -211,6 +229,7 @@ def _convert_to_yearly_energy_data(energy_data: dict, config: dict,
     """
     area = config.get('building_area', 0)
     people = config.get('people_count', 0)
+    people_by_year = config.get('people_by_year') or {}
     cost_data = cost_data or {}
     _cost_field = {
         'electricity': 'electricity_cost_wan', 'water': 'water_cost_wan',
@@ -221,10 +240,11 @@ def _convert_to_yearly_energy_data(energy_data: dict, config: dict,
     yd_list = []
     for y in sorted(energy_data.keys()):
         y_data = energy_data.get(y, {})
+        year_people = people_by_year.get(str(y), people_by_year.get(y, people))
         kwargs = {
             'year': int(y),
             'building_area': float(area),
-            'people_count': float(people),
+            'people_count': float(year_people or people or 0),
         }
         # 5.3 剔除项（2026-10-19）：特殊设备（独立计量+有当年电量）、施工项目用电、交通电
         _sp = (config.get('_special_map') or {}).get(int(y)) or {}
@@ -322,7 +342,6 @@ def generate_chapter5_md(data: dict, config: dict,
 
     years_short = [y[:4] for y in years]
     area = config.get('building_area', 0)
-    people = config.get('people_count', 0)
     unit_name = config.get('unit_name', '被审计单位')
     unit_short = (config.get('unit_short') or '').strip() or unit_name
 
@@ -332,14 +351,14 @@ def generate_chapter5_md(data: dict, config: dict,
         all_codes.update(y_data.keys())
     all_codes = sorted(all_codes)
 
-    year_tce = calc_yearly_tce(en, years)
-    md = f"# 第5章 能源资源消费/消耗指标分析\n\n"
+    calc_yearly_tce(en, years)
+    md = "# 第5章 能源资源消费/消耗指标分析\n\n"
 
     # ===== 总述 =====
     md += f"为全面准确分析{unit_name}用能情况和用能规律，此次能源审计工作选取{unit_name}"
     md += f"{years_short[0]}年-{years_short[-1]}年完整年周期内"
     md += "、".join([_coeff_info(c)['name'] for c in all_codes])
-    md += f"等用能数据，并根据近三年总用能及各项用能数据进行计算分析。\n\n"
+    md += "等用能数据，并根据近三年总用能及各项用能数据进行计算分析。\n\n"
 
     # ===== 5.1 概况 =====
     md += "## 5.1能源资源消费/消耗概况\n\n"
@@ -449,7 +468,7 @@ def generate_chapter5_md(data: dict, config: dict,
             if any(float(co.get(y, {}).get(c, {}).get('total', 0) or 0) > 0
                    for y in years for c in codes_l):
                 cols_ok.append((codes_l, label))
-        md += f"**表5.1 各项能源费用统计表**\n\n"
+        md += "**表5.1 各项能源费用统计表**\n\n"
         header = "| 类型\\时间 |" + "".join(f" {label}（元） |" for _, label in cols_ok) + " 合计（元） |"
         sep = "|------|" + "".join("------|" for _ in cols_ok) + "------|"
         md += header + "\n" + sep + "\n"
@@ -505,6 +524,14 @@ def generate_chapter5_md(data: dict, config: dict,
     st_capita = project_sub_type(config, institution_type, 'per_capita_energy')
     st_water = project_sub_type(config, institution_type, 'water_per_person')
     st_heating = project_sub_type(config, institution_type, 'unit_area_heating')
+    _profile = resolve_profile(
+        institution_type,
+        institution_category=config.get('institution_category', ''),
+        unit_func=config.get('unit_func', ''),
+        children_func=config.get('children_func', ''),
+        specific_type=config.get('specific_type', ''),
+        sub_type=st_water,
+    )
 
     # 注入供暖电耗明细（energy_data dict 无法承载"总电的子集"，走 data 顶层 map 通道；
     # 缺失该 map 时供暖电耗=0 → 非供暖能耗未剔除供暖电耗，与 indicators.json 口径不一致）
@@ -515,7 +542,7 @@ def generate_chapter5_md(data: dict, config: dict,
             yd.heating_energy_kwh = float(hk)
 
     # 注入地下车库面积（D8：5.3.1/5.3.2 分母 = 建筑面积 − garage_area）
-    garage_area = float((data.get('garage_area') or config.get('garage_area') or 0))
+    garage_area = float(data.get('garage_area') or config.get('garage_area') or 0)
     for yd in yd_list:
         yd.garage_area = garage_area
 
@@ -530,13 +557,13 @@ def generate_chapter5_md(data: dict, config: dict,
         md += "（无可用能耗数据，无法计算指标）\n\n"
     else:
         table_no = 2  # 表5.1 = 各项能源费用统计表（5.2 费用节）
+        has_people = any(float(getattr(yd, 'people_count', 0) or 0) > 0
+                         for yd in yd_list)
         # 5.3.1 单位建筑面积非供暖能耗
         md += "### 5.3.1 单位建筑面积非供暖能耗\n\n"
-        # 机构类型映射唯一权威＝chapter5-templates.md §5.3.1（2026-10-08 收口）
-        _org = _org_type_for(institution_type)
-        _sn = _special_note_for(institution_type)
-        md += (f"注：{_org}内的{_sn}等特定功能的用能不计入{_org}非供暖能耗，"
-               f"计算单位建筑面积非供暖能耗时，应同时剔除特殊用能系统对应的建筑面积。\n\n")
+        # 定义/公式/式中/变量/结论均由模板合同确定性生成，author 不得改写。
+        md += render_template_block(non_heating_template(_profile))
+        md += special_energy_note(_profile) + "\n\n"
         _garage = float(getattr(yd_list[0], 'garage_area', 0) or 0) if yd_list else 0
         if _garage > 0 and area:
             md += (f"注：按定额标准统计口径，地下车库面积不计入建筑面积统计，"
@@ -561,6 +588,7 @@ def generate_chapter5_md(data: dict, config: dict,
             'ev': ["| 评价结果 |"],
         }
         _elec_coeff = yd_list[0].get_coefficient('electricity') if yd_list else 0.31
+        _nh_results = []
         for yd in yd_list:
             r = calc_unit_area_non_heating_energy(yd)
             if 'benchmark' not in r:
@@ -568,6 +596,7 @@ def generate_chapter5_md(data: dict, config: dict,
                 r['benchmark'] = compare_with_benchmark(
                     r['kgce_per_m2'], institution_type=institution_type,
                     sub_type=st_non_heating)
+            _nh_results.append((yd.year, r))
             _nh_rows['nh_elec'].append(f" {yd.electricity_kwh:.2f} |")
             _nh_rows['nh_heat_elec'].append(f" {float(getattr(yd, 'heating_energy_kwh', 0) or 0):.2f} |")
             _nh_rows['nh_coeff'].append(f" {_elec_coeff:g} |")
@@ -584,16 +613,27 @@ def generate_chapter5_md(data: dict, config: dict,
             if _k in _nh_rows:
                 md += "".join(_nh_rows[_k]) + "\n"
         md += "\n"
+        _nh_first_bm = _nh_results[0][1].get('benchmark') or {}
+        _nh_tpl = non_heating_template(_profile)
+        _nh_concl = conclusion_sentence(
+            unit_short,
+            _nh_tpl.metric_name,
+            _nh_tpl.unit,
+            [y for y, _ in _nh_results],
+            [f"{r['kgce_per_m2']:.2f}" for _, r in _nh_results],
+            [(r.get('benchmark') or {}).get('评价结果', '—') for _, r in _nh_results],
+            standard_for(_profile, "5.3.1"),
+            _nh_first_bm,
+        )
+        if _nh_concl:
+            md += _nh_concl + "\n\n"
 
         # 5.3.2 常规用能系统单位建筑面积电耗
         md += "### 5.3.2 常规用能系统单位建筑面积电耗\n\n"
-        # ★2026-10-19 用户定：标准注**仅在医疗标准里有**（DB37/T 2673-2019 §3.7：
-        # "注：医疗机构常规用能系统电耗包括照明插座用电、空调用电、电梯用电、水泵用电、通风机用电等。
-        #  不包括特殊用能系统中的用电。"）；党政 2672 / 教育 2671 / 政务 3781 的同类条款均无注
-        # → 按机构类型注入，禁止跨标准套用。写作层需把它排在「式中」之后、引表句之前。
+        md += render_template_block(electricity_template(_profile))
+        # 医疗标准注仅在医疗机构出现，位置固定在「式中」变量段之后、引表句之前。
         if institution_type == 'medical':
-            md += ("注：医疗机构常规用能系统电耗包括照明插座用电、空调用电、电梯用电、"
-                   "水泵用电、通风机用电等。不包括特殊用能系统中的用电。\n\n")
+            md += MEDICAL_ELECTRICITY_NOTE + "\n\n"
         if area:
             md += (f"{unit_short}{years_short[0]}年-{years_short[-1]}年"
                    f"常规用能系统单位建筑面积电耗指标如表5.{table_no}所示：\n\n")
@@ -602,9 +642,11 @@ def generate_chapter5_md(data: dict, config: dict,
             # 转置布局（指标项为行、年份为列；基础行按 chapter5-spec 补齐，2026-09-20）
             cols_elec = {"年耗电量（kWh）": [], "供暖耗电量（kWh）": [], "建筑面积（m²）": [],
                          "单位建筑面积电耗（kWh/m²）": [], "定额标准约束值（kWh/m²）": [], "定额标准基准值（kWh/m²）": [], "定额标准引导值（kWh/m²）": [], "评价结果": []}
+            _elec_results = []
             for yd in yd_list:
                 r = calc_unit_area_electricity(yd, institution_type=institution_type,
                                                sub_type=st_elec)
+                _elec_results.append((yd.year, r))
                 cols_elec["年耗电量（kWh）"].append(f"{yd.electricity_kwh:.2f}")
                 cols_elec["供暖耗电量（kWh）"].append(f"{float(getattr(yd, 'heating_energy_kwh', 0) or 0):.2f}")
                 cols_elec["建筑面积（m²）"].append(f"{r['building_area_m2']:.0f}")
@@ -619,11 +661,30 @@ def generate_chapter5_md(data: dict, config: dict,
             md += "|------|" + "|".join(["------"]*len(years)) + "|\n"
             for name, vals in cols_elec.items():
                 md += f"| {name} | " + " | ".join(vals) + " |\n"
+            _elec_tpl = electricity_template(_profile)
+            _elec_first_bm = (_elec_results[0][1].get('benchmark') or {}) if _elec_results else {}
+            _elec_concl = conclusion_sentence(
+                unit_short,
+                _elec_tpl.metric_name,
+                _elec_tpl.unit,
+                [y for y, _ in _elec_results],
+                [f"{r['kwh_per_m2']:.2f}" for _, r in _elec_results],
+                [(r.get('benchmark') or {}).get('评价结果', '—') for _, r in _elec_results],
+                standard_for(_profile, "5.3.2"),
+                _elec_first_bm,
+            )
+            if _elec_concl:
+                md += _elec_concl + "\n\n"
         md += "\n"
 
         # 5.3.3 人均综合能耗
         md += "### 5.3.3 人均综合能耗\n\n"
-        if people:
+        _pc_tpl = per_capita_template(_profile)
+        md += render_template_block(_pc_tpl)
+        md += people_composition_sentence(_profile) + "\n\n"
+        if has_people:
+            _pc_people = [getattr(yd, 'people_count', 0) for yd in yd_list]
+            md += annual_people_sentence(unit_short, years, _pc_people, _profile) + "\n\n"
             md += (f"{unit_short}{years_short[0]}年-{years_short[-1]}年"
                    f"人均综合能耗指标如表5.{table_no}所示：\n\n")
             md += f"**表5.{table_no} 人均综合能耗**\n\n"
@@ -638,9 +699,11 @@ def generate_chapter5_md(data: dict, config: dict,
                 "人均综合能耗（kgce/（p·a））": [],
                 "定额标准约束值（kgce/（p·a））": [], "定额标准基准值（kgce/（p·a））": [], "定额标准引导值（kgce/（p·a））": [], "评价结果": [],
             }
+            _pc_results = []
             for yd in yd_list:
                 r = calc_per_capita_energy(yd, institution_type=institution_type,
                                            sub_type=st_capita)
+                _pc_results.append((yd.year, r))
                 cols_pc["年耗电量（kWh）"].append(f"{yd.electricity_kwh:.2f}")
                 cols_pc["折标系数（kgce/kWh）"].append(f"{yd.get_coefficient('electricity'):g}")
                 cols_pc["供热量（GJ）"].append(f"{yd.heating_energy_heat:.2f}")
@@ -650,7 +713,9 @@ def generate_chapter5_md(data: dict, config: dict,
                 cols_pc["天然气量（m³）"].append(f"{yd.natural_gas_m3:.2f}")
                 cols_pc["折标系数（kgce/m³）"].append(f"{yd.get_coefficient('natural_gas'):g}")
                 cols_pc["综合能耗（tce）"].append(f"{r['total_kgce']/1000:.2f}")
-                cols_pc["用能人数"].append(f"{people}")
+                cols_pc["用能人数"].append(
+                    _fmt_qty(r.get('people_count', yd.people_count))
+                )
                 cols_pc["人均综合能耗（kgce/（p·a））"].append(f"{r['kgce_per_person']:.2f}")
                 cols_pc["定额标准约束值（kgce/（p·a））"].append(f"{r['benchmark'].get('约束值', ''):.2f}")
                 cols_pc["定额标准基准值（kgce/（p·a））"].append(f"{r['benchmark'].get('基准值', ''):.2f}")
@@ -667,11 +732,32 @@ def generate_chapter5_md(data: dict, config: dict,
             md += "|------|" + "|".join(["------"]*len(years)) + "|\n"
             for name, vals in cols_pc.items():
                 md += f"| {name} | " + " | ".join(vals) + " |\n"
+            _pc_concl = conclusion_sentence(
+                unit_short,
+                _pc_tpl.metric_name,
+                _pc_tpl.unit,
+                [y for y, _ in _pc_results],
+                [r['kgce_per_person'] for _, r in _pc_results],
+                [(r.get('benchmark') or {}).get('评价结果', '—') for _, r in _pc_results],
+                standard_for(_profile, "5.3.3"),
+                [r.get('benchmark') for _, r in _pc_results],
+            )
+            if _pc_concl:
+                md += _pc_concl + "\n\n"
+        else:
+            md += missing_input_sentence(_profile, "5.3.3") + "\n\n"
         md += "\n"
 
-        # 5.3.4 取水指标（公式按机构类型自适应，DB37/T 4452-2021）
-        if institution_type == 'medical':
-            md += "### 5.3.4 单位开放床日用水量\n\n"
+        # 5.3.4 取水指标（定义/公式/变量/注/结论均由模板合同按机构类型确定性生成）
+        _w_tpl = water_template(_profile)
+        md += f"### 5.3.4 {_w_tpl.title}\n\n"
+        _w_notes = []
+        if _profile.water_kind == "medical":
+            _w_notes.append(MEDICAL_WATER_NOTE)
+        elif _profile.institution_type == "service":
+            _w_notes.append(SERVICE_WATER_NOTE)
+        md += render_template_block(_w_tpl, notes=_w_notes)
+        if _profile.water_kind == "medical":
             if bed_count:
                 md += (f"{unit_short}{years_short[0]}年-{years_short[-1]}年"
                        f"单位开放床日用水量指标如表5.{table_no}所示：\n\n")
@@ -689,9 +775,11 @@ def generate_chapter5_md(data: dict, config: dict,
                     "定额标准通用值（L/（床·日））": [],
                     "评价结果": [],
                 }
+                _bed_results = []
                 for yd in yd_list:
                     r = calc_water_indicator(yd, institution_type='medical',
                                              bed_count=bed_count, sub_type=st_water)
+                    _bed_results.append((yd.year, r))
                     _w = float(r['total_water_m3'] or 0)
                     cols_bed["年用水总量（m³）"].append(
                         f"{_w:.0f}" if _w.is_integer() else f"{_w:.2f}")
@@ -704,47 +792,79 @@ def generate_chapter5_md(data: dict, config: dict,
                 md += "|------|" + "|".join(["------"]*len(years)) + "|\n"
                 for name, vals in cols_bed.items():
                     md += f"| {name} | " + " | ".join(vals) + " |\n"
+                _bed_concl = conclusion_sentence(
+                    unit_short,
+                    _w_tpl.metric_name,
+                    _w_tpl.unit,
+                    [y for y, _ in _bed_results],
+                    [r['L_per_bed_day'] for _, r in _bed_results],
+                    [(r.get('benchmark') or {}).get('评价结果', '—') for _, r in _bed_results],
+                    standard_for(_profile, "5.3.4"),
+                    [r.get('benchmark') for _, r in _bed_results],
+                    water=True,
+                )
+                if _bed_concl:
+                    md += _bed_concl + "\n\n"
             else:
                 # 医院缺床位数：不降级成机关口径，标注待补充（2026-09-05 修复）
-                md += "床位数【待补充】：采集侧无床位数数据，暂无法计算单位开放床日用水量。\n\n"
-        # 政务服务中心（service）自 2026-09-29 起不走面积口径，改由下方"人均机关取水量"分支生成
-        # （决策 7 选项 C：4452 表2 唯一对得上的是"机关"行）。
-        elif institution_type == 'venue' and area:
-            md += "### 5.3.4 单位建筑面积年取水量\n\n"
-            md += (f"{unit_short}{years_short[0]}年-{years_short[-1]}年"
-                   f"单位建筑面积年取水量指标如表5.{table_no}所示：\n\n")
-            md += f"**表5.{table_no} 单位建筑面积年取水量**\n\n"
-            table_no += 1
-            # 转置布局（指标项为行、年份为列，2026-09-06）
-            cols_va = {"取水量（m³）": [], "建筑面积（m²）": [], "单位建筑面积年取水量（L/（m²·a））": [], "评价结果": []}
-            for yd in yd_list:
-                r = calc_water_indicator(yd, institution_type=institution_type,
-                                         building_area=area, sub_type=st_water)
-                cols_va["取水量（m³）"].append(f"{r['total_water_m3']:.2f}")
-                cols_va["建筑面积（m²）"].append(f"{area:.0f}")
-                cols_va["单位建筑面积年取水量（L/（m²·a））"].append(f"{r['L_per_area']:.2f}")
-                cols_va["评价结果"].append("—")
-            md += "| 统计周期 | " + " | ".join(f"{y}年" for y in years) + " |\n"
-            md += "|------|" + "|".join(["------"]*len(years)) + "|\n"
-            for name, vals in cols_va.items():
-                md += f"| {name} | " + " | ".join(vals) + " |\n"
-        else:
-            title = "标准人数年均取水量" if institution_type == 'education' else "人均机关取水量"
-            md += f"### 5.3.4 {title}\n\n"
-            if people:
+                md += missing_input_sentence(_profile, "5.3.4") + "\n\n"
+        elif _profile.water_kind == "venue":
+            if area:
                 md += (f"{unit_short}{years_short[0]}年-{years_short[-1]}年"
-                       f"{title}指标如表5.{table_no}所示：\n\n")
-                md += f"**表5.{table_no} {title}**\n\n"
+                       f"单位建筑面积年取水量指标如表5.{table_no}所示：\n\n")
+                md += f"**表5.{table_no} 单位建筑面积年取水量**\n\n"
+                table_no += 1
+                # 转置布局（指标项为行、年份为列，2026-09-06）
+                cols_va = {"取水量（m³）": [], "建筑面积（m²）": [], "单位建筑面积年取水量（L/（m²·a））": [], "评价结果": []}
+                _va_results = []
+                for yd in yd_list:
+                    r = calc_water_indicator(yd, institution_type=institution_type,
+                                             building_area=area, sub_type=st_water)
+                    _va_results.append((yd.year, r))
+                    cols_va["取水量（m³）"].append(f"{r['total_water_m3']:.2f}")
+                    cols_va["建筑面积（m²）"].append(f"{area:.0f}")
+                    cols_va["单位建筑面积年取水量（L/（m²·a））"].append(f"{r['L_per_area']:.2f}")
+                    cols_va["评价结果"].append("—")
+                md += "| 统计周期 | " + " | ".join(f"{y}年" for y in years) + " |\n"
+                md += "|------|" + "|".join(["------"]*len(years)) + "|\n"
+                for name, vals in cols_va.items():
+                    md += f"| {name} | " + " | ".join(vals) + " |\n"
+                _va_concl = conclusion_sentence(
+                    unit_short,
+                    _w_tpl.metric_name,
+                    _w_tpl.unit,
+                    [y for y, _ in _va_results],
+                    [r['L_per_area'] for _, r in _va_results],
+                    ["—" for _ in _va_results],
+                    standard_for(_profile, "5.3.4"),
+                    None,
+                    water=True,
+                )
+                if _va_concl:
+                    md += _va_concl + "\n\n"
+            else:
+                md += missing_input_sentence(_profile, "5.3.4") + "\n\n"
+        else:
+            # 人均口径：教育（高校 / 中小学、幼儿园按标准人数）与党政机关、政务服务中心
+            if has_people:
+                _w_title = _w_tpl.title
+                md += (f"{unit_short}{years_short[0]}年-{years_short[-1]}年"
+                       f"{_w_title}指标如表5.{table_no}所示：\n\n")
+                md += f"**表5.{table_no} {_w_title}**\n\n"
                 table_no += 1
                 # 转置布局（指标项为行、年份为列，2026-09-06）；水对标行为先进值/通用值（引导值无）
                 # 2026-10-20 用户定：先进值在前、通用值在后（与 4452 表2 列序、莘县样板一致）
-                cols_w = {"取水量（m³）": [], "用能人数": [], f"{title}（m³/（人·a））": [], "定额标准先进值（m³/（人·a））": [], "定额标准通用值（m³/（人·a））": [], "评价结果": []}
+                cols_w = {"取水量（m³）": [], "用能人数": [], f"{_w_title}（m³/（人·a））": [], "定额标准先进值（m³/（人·a））": [], "定额标准通用值（m³/（人·a））": [], "评价结果": []}
+                _w_results = []
                 for yd in yd_list:
                     r = calc_water_indicator(yd, institution_type=institution_type,
                                              sub_type=st_water)
+                    _w_results.append((yd.year, r))
                     cols_w["取水量（m³）"].append(f"{r['total_water_m3']:.2f}")
-                    cols_w["用能人数"].append(f"{people}")
-                    cols_w[f"{title}（m³/（人·a））"].append(f"{r['m3_per_person']:.2f}")
+                    cols_w["用能人数"].append(
+                        _fmt_qty(r.get('people_count', yd.people_count))
+                    )
+                    cols_w[f"{_w_title}（m³/（人·a））"].append(f"{r['m3_per_person']:.2f}")
                     cols_w["定额标准通用值（m³/（人·a））"].append(f"{r['benchmark'].get('约束值', ''):.2f}")
                     cols_w["定额标准先进值（m³/（人·a））"].append(f"{r['benchmark'].get('基准值', ''):.2f}")
                     cols_w["评价结果"].append(str(r['benchmark']['评价结果']))
@@ -752,13 +872,21 @@ def generate_chapter5_md(data: dict, config: dict,
                 md += "|------|" + "|".join(["------"]*len(years)) + "|\n"
                 for name, vals in cols_w.items():
                     md += f"| {name} | " + " | ".join(vals) + " |\n"
-                if institution_type == 'service':
-                    # 政务服务中心取水口径说明（2026-09-29 决策 7 选项 C）：必须写进正文。
-                    md += ("注：政务服务中心取水指标按《山东省教育、卫生等服务业用水定额》"
-                           "（DB37/T 4452-2021）表2“机关”行（行业代码 S91～S96、T97 中国共产党机关、"
-                           "国家机构等）对标，先进值 10 m³/（人·a）、通用值 25 m³/（人·a）；"
-                           "按该标准表1，机关取水量不含对外服务的政务大厅用水，本项目政务大厅未单独计量，"
-                           "暂按全量计；机关人数按在编在岗及工作时间超过半年的非在编人员计，不含流动人员。\n\n")
+                _w_concl = conclusion_sentence(
+                    unit_short,
+                    _w_tpl.metric_name,
+                    _w_tpl.unit,
+                    [y for y, _ in _w_results],
+                    [r['m3_per_person'] for _, r in _w_results],
+                    [(r.get('benchmark') or {}).get('评价结果', '—') for _, r in _w_results],
+                    standard_for(_profile, "5.3.4"),
+                    [r.get('benchmark') for _, r in _w_results],
+                    water=True,
+                )
+                if _w_concl:
+                    md += _w_concl + "\n\n"
+            else:
+                md += missing_input_sentence(_profile, "5.3.4") + "\n\n"
         md += "\n"
 
         # 5.3.5 单位采暖建筑面积供暖能耗（有供暖能耗的项目必写；无供暖跳过）
@@ -773,7 +901,9 @@ def generate_chapter5_md(data: dict, config: dict,
                             or sum(float(b.get('heating_area') or 0)
                                    for b in (data.get('buildings') or []))
                             or area)
+            _h_tpl = heating_template(_profile)
             md += "### 5.3.5 单位采暖建筑面积供暖能耗\n\n"
+            md += render_template_block(_h_tpl)
             md += (f"{unit_short}{years_short[0]}年-{years_short[-1]}年"
                    f"单位采暖建筑面积供暖能耗指标如表5.{table_no}所示：\n\n")
             md += f"**表5.{table_no} 单位采暖建筑面积供暖能耗**\n\n"
@@ -786,10 +916,12 @@ def generate_chapter5_md(data: dict, config: dict,
                 "单位采暖建筑面积供暖能耗（kgce/m²）": [],
                 "定额标准约束值（kgce/m²）": [], "定额标准基准值（kgce/m²）": [], "定额标准引导值（kgce/m²）": [], "评价结果": [],
             }
+            _h_results = []
             for yd in yd_list:
                 r = calc_unit_area_heating_energy(yd, heating_area=heating_area,
                                                   institution_type=institution_type,
                                                   sub_type=st_heating)
+                _h_results.append((yd.year, r))
                 ev = r['benchmark']['评价结果'] if r.get('benchmark') else '—'
                 cols_h["供暖电耗（kWh）"].append(f"{float(getattr(yd, 'heating_energy_kwh', 0) or 0):.2f}")
                 cols_h["电折标系数（kgce/kWh）"].append(f"{yd.get_coefficient('electricity'):g}")
@@ -812,6 +944,18 @@ def generate_chapter5_md(data: dict, config: dict,
             md += "|------|" + "|".join(["------"]*len(years)) + "|\n"
             for name, vals in cols_h.items():
                 md += f"| {name} | " + " | ".join(vals) + " |\n"
+            _h_concl = conclusion_sentence(
+                unit_short,
+                _h_tpl.metric_name,
+                _h_tpl.unit,
+                [y for y, _ in _h_results],
+                [r['kgce_per_m2'] for _, r in _h_results],
+                [(r.get('benchmark') or {}).get('评价结果', '—') for _, r in _h_results],
+                standard_for(_profile, "5.3.5"),
+                [r.get('benchmark') for _, r in _h_results],
+            )
+            if _h_concl:
+                md += _h_concl + "\n\n"
             md += "\n"
 
     # ===== 5.4 建筑能耗基准（复用 indicators.calc_baseline） =====
@@ -1286,7 +1430,7 @@ def generate_charts(data: dict, config: dict,
             flow_path = _generate_flow_diagram(en, config, output_dir)
             if not flow_path or not os.path.isfile(flow_path):
                 mark_missing("energy_flow.png", "能源资源流向图生成失败")
-        except Exception as exc:  # noqa: BLE001 - 单图失败必须降级
+        except Exception as exc:
             mark_missing("energy_flow.png", f"能源资源流向图生成失败: {exc}")
 
         # 5.2 各能源类型：总量柱 + 逐月分组柱
@@ -1306,7 +1450,7 @@ def generate_charts(data: dict, config: dict,
                 total_ok = _generate_total_bar_chart(
                     years, totals, c['name'], c['unit'], output_dir,
                     total_name)
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 total_ok = False
                 total_reason = f"{c['name']}总量图生成失败: {exc}"
             else:
@@ -1319,7 +1463,7 @@ def generate_charts(data: dict, config: dict,
                     monthly_ok = _generate_monthly_grouped_bar(
                         years, series_map, c['name'], c['unit'], output_dir,
                         monthly_name)
-                except Exception as exc:  # noqa: BLE001
+                except Exception as exc:
                     monthly_ok = False
                     monthly_reason = f"{c['name']}逐月图生成失败: {exc}"
                 else:
@@ -1334,7 +1478,7 @@ def generate_charts(data: dict, config: dict,
                 matplotlib.use('Agg')
                 import matplotlib.pyplot as plt
                 setup_chart_font(plt)
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 for y in cost_years:
                     mark_missing(
                         f'cost_pie_{str(y)[:4]}.png',
@@ -1394,7 +1538,7 @@ def generate_charts(data: dict, config: dict,
                     fig.savefig(
                         os.path.join(output_dir, pie_name),
                         dpi=150, bbox_inches='tight', facecolor='white')
-                except Exception as exc:  # noqa: BLE001
+                except Exception as exc:
                     mark_missing(pie_name, f"费用饼图生成失败: {exc}")
                 finally:
                     if fig is not None:
@@ -1436,7 +1580,7 @@ def generate_charts(data: dict, config: dict,
 # 主流程
 # ============================================================
 
-def generate(config: dict, output_path: str = None,
+def generate(config: dict, output_path: str | None = None,
              skip_charts: bool = False) -> str:
     # 加载
     if config.get('manual'):

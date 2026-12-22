@@ -1,0 +1,216 @@
+{
+  "version": "1.0.0",
+  "codes": [
+    {
+      "energy_code": "45",
+      "code": "electricity",
+      "name": "电",
+      "canonical_unit": "kWh",
+      "standard_coal_factor": 0.1229,
+      "kind": "general",
+      "aliases": [
+        "电",
+        "电力",
+        "用电",
+        "用电量",
+        "电量",
+        "电能",
+        "电费",
+        "electricity",
+        "electric"
+      ]
+    },
+    {
+      "energy_code": "01",
+      "code": "water",
+      "name": "水",
+      "canonical_unit": "t",
+      "standard_coal_factor": 0.0,
+      "kind": "general",
+      "aliases": [
+        "水",
+        "自来水",
+        "生活用水",
+        "用水量",
+        "用水",
+        "水量",
+        "水费",
+        "water"
+      ]
+    },
+    {
+      "energy_code": "25",
+      "code": "natural_gas",
+      "name": "天然气",
+      "canonical_unit": "m³",
+      "standard_coal_factor": 1.33,
+      "kind": "general",
+      "aliases": [
+        "天然气",
+        "燃气",
+        "气量",
+        "用气",
+        "燃气费",
+        "气费",
+        "天然气费",
+        "natural_gas",
+        "naturalgas"
+      ]
+    },
+    {
+      "energy_code": "35",
+      "code": "manufactured_gas",
+      "name": "人工煤气",
+      "canonical_unit": "m³",
+      "standard_coal_factor": 0.5714,
+      "kind": "general",
+      "aliases": [
+        "人工煤气",
+        "煤气",
+        "manufactured_gas"
+      ]
+    },
+    {
+      "energy_code": "11",
+      "code": "coal",
+      "name": "煤炭",
+      "canonical_unit": "kg",
+      "standard_coal_factor": 0.7143,
+      "kind": "general",
+      "aliases": [
+        "煤炭",
+        "原煤",
+        "燃煤",
+        "煤",
+        "coal"
+      ]
+    },
+    {
+      "energy_code": "300301",
+      "code": "gasoline",
+      "name": "汽油",
+      "canonical_unit": "L",
+      "standard_coal_factor": 1.4714,
+      "kind": "transport",
+      "aliases": [
+        "汽油",
+        "车用汽油",
+        "油费",
+        "gasoline",
+        "petrol"
+      ]
+    },
+    {
+      "energy_code": "300303",
+      "code": "diesel",
+      "name": "柴油",
+      "canonical_unit": "t",
+      "standard_coal_factor": 1.4571,
+      "kind": "transport",
+      "aliases": [
+        "柴油",
+        "车用柴油",
+        "diesel"
+      ]
+    },
+    {
+      "energy_code": "14",
+      "code": "supplied_steam_hot_water",
+      "name": "外供蒸汽/热水",
+      "canonical_unit": "GJ",
+      "standard_coal_factor": 0.0341,
+      "kind": "heating",
+      "aliases": [
+        "外供蒸汽热水",
+        "外供蒸汽",
+        "外供热水",
+        "supplied_steam_hot_water"
+      ]
+    },
+    {
+      "energy_code": "50",
+      "code": "heat",
+      "name": "热能",
+      "canonical_unit": "GJ",
+      "standard_coal_factor": 0.0341,
+      "kind": "heating",
+      "aliases": [
+        "供热能耗",
+        "供暖能耗",
+        "采暖能耗",
+        "供热",
+        "供暖",
+        "采暖",
+        "热能",
+        "热力",
+        "热费",
+        "供暖费",
+        "热水",
+        "heat",
+        "heating"
+      ]
+    },
+    {
+      "energy_code": "15",
+      "code": "reclaimed_water",
+      "name": "再生水量",
+      "canonical_unit": "t",
+      "standard_coal_factor": 0.0,
+      "kind": "general",
+      "aliases": [
+        "再生水量",
+        "再生水",
+        "reclaimed_water"
+      ]
+    },
+    {
+      "energy_code": "16",
+      "code": "steam",
+      "name": "蒸汽",
+      "canonical_unit": "GJ",
+      "standard_coal_factor": 0.0341,
+      "kind": "heating",
+      "aliases": [
+        "蒸汽",
+        "steam"
+      ]
+    },
+    {
+      "energy_code": "17",
+      "code": "other",
+      "name": "其他",
+      "canonical_unit": "",
+      "standard_coal_factor": 0.0,
+      "kind": "general",
+      "aliases": [
+        "其他能源",
+        "other"
+      ]
+    }
+  ],
+  "data_types": {
+    "1": "能耗",
+    "2": "费用",
+    "3": "供冷",
+    "4": "供热能耗",
+    "5": "交通能耗",
+    "7": "供热费用",
+    "8": "交通费用"
+  },
+  "consumption_data_types": [
+    1,
+    3,
+    4,
+    5
+  ],
+  "cost_data_types": [
+    2,
+    7,
+    8
+  ],
+  "cost_units": [
+    "元",
+    "万元",
+    "千元"
+  ]
+}

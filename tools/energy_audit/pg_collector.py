@@ -15,7 +15,7 @@ from dataclasses import fields
 from typing import Any, Dict, List, Tuple
 
 from tools.energy_audit import PgDataQuery
-from tools.energy_audit._paths import PROJECT_ROOT  # noqa: F401
+from tools.energy_audit._paths import PROJECT_ROOT
 
 from tools.energy_audit.project_data import (
     AuditProject, ProjectBase, BuildingInfo, EnergyYearly, EnergyMonthly,
@@ -56,7 +56,7 @@ def province_default_for_unit_type(unit_type: str) -> str:
     return '' if str(unit_type or '').strip() == '公共建筑' else '山东'
 
 
-def _add_dictionary_collection_gaps(result: Dict[str, Any]) -> None:
+def _add_dictionary_collection_gaps(result: dict[str, Any]) -> None:
     """把地区字典路由必需、但数据库未提供的字段列入补采清单。"""
     customer = (
         (result or {}).get('found', {}).get('customer_info', {}) or {}
@@ -74,8 +74,8 @@ def _add_dictionary_collection_gaps(result: Dict[str, Any]) -> None:
 
 
 def resolve_customer_codes(
-    customer: Dict[str, Any],
-) -> Tuple[str, Dict[str, str]]:
+    customer: dict[str, Any],
+) -> tuple[str, dict[str, str]]:
     """按 ``field_type + province`` 解释平台单位类型码。
 
     失败时仍返回原始码，并附带 ``error``，供采集链提示补采；公共建筑不得
@@ -123,7 +123,7 @@ def resolve_customer_codes(
         }
 
 
-def chapter6_code_context(resolved: Dict[str, str]) -> Tuple[str, str]:
+def chapter6_code_context(resolved: dict[str, str]) -> tuple[str, str]:
     """第6章只接收无命名空间歧义的旧公共机构码。"""
     if str(resolved.get('unit_type') or '') == '公共建筑':
         return '', ''
@@ -150,17 +150,17 @@ def _utf8_stdout() -> None:
             continue
         try:
             fh.reconfigure(encoding="utf-8", errors="replace")   # type: ignore[attr-defined]
-        except Exception:  # noqa: BLE001
+        except Exception:
             try:
                 fh.reconfigure(errors="replace")                 # type: ignore[attr-defined]
-            except Exception:  # noqa: BLE001
+            except Exception:
                 pass
 
 
 _utf8_stdout()
 
 
-def collect_from_pg(project_name: str, version_code: str | None = None) -> Dict[str, Any]:
+def collect_from_pg(project_name: str, version_code: str | None = None) -> dict[str, Any]:
     """从PG数据库采集指定项目的全部数据。
 
     version_code 为空则草稿优先（最新数据）；有值则锁定该正式快照。
@@ -234,7 +234,7 @@ def _water_field_ok(value) -> bool:
     return any(ch.isalnum() or '\u4e00' <= ch <= '\u9fff' for ch in s)
 
 
-def collect_water_aux(pg, customer_id, result: Dict[str, Any]) -> None:
+def collect_water_aux(pg, customer_id, result: dict[str, Any]) -> None:
     """附属用水登记（绿化 / 其他 / 道路冲洗）→ result['found']['water_aux']。
 
     2026-10-15 接入：这是 5.2.2 段1「用水构成句」的唯一依据。此前这三张表在这条链上
@@ -249,7 +249,7 @@ def collect_water_aux(pg, customer_id, result: Dict[str, Any]) -> None:
 
     就地修改 result（found/missing），不抛异常——表缺失/权限问题不得阻塞采集链。
     """
-    water_aux: Dict[str, Any] = {}
+    water_aux: dict[str, Any] = {}
     for key, label, fn in (
         ('greening', '绿化用水', pg.get_water_greening),
         ('other', '其他用水', pg.get_water_other),
@@ -257,7 +257,7 @@ def collect_water_aux(pg, customer_id, result: Dict[str, Any]) -> None:
     ):
         try:
             rows = fn(customer_id=customer_id) or []
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             rows = []
             result['missing'].append(f'附属用水登记·{label}读取失败（{exc}）')
         kept = []
@@ -340,6 +340,26 @@ def _official_auditor_org(pg, brand: str = '德诚') -> dict:
 _MEDICAL_SPECIFIC_HINTS = ('医院', '卫生院', '妇幼', '保健', '疗养', '诊所', '卫生服务')
 
 
+def _build_public_building_block(found: dict[str, Any]) -> dict[str, Any]:
+    """浙江公共建筑（DB33/T 760）5.3 取数块。
+
+    只将**平台已登记**的客房床位数 `hotel_bed_num` 与年出租床位数
+    `annual_rented_bed_num` 落入项目数据，并按（年出租床位 ÷（客房床位 × 365））
+    计算床位出租率。平台未登记的补充床位数、加床、日租房等不反推，保持原值。
+    """
+    beds = _int(found.get('hotel_bed_num'), 0)
+    rented = _int(found.get('annual_rented_bed_num'), 0)
+    block: dict[str, Any] = {}
+    if beds:
+        block['hotel_bed_num'] = beds
+    if rented:
+        block['annual_rented_bed_num'] = rented
+    if beds and rented:
+        block['occupancy'] = round(rented / (beds * 365), 4)
+        block['occupancy_basis'] = '平台登记年出租床位数 ÷（客房床位数×365）'
+    return block
+
+
 def _people_parts_warnings(staff_parts: dict) -> list:
     """用能人数四要素的合理性告警（**只告警、不改值**，交人核）。
 
@@ -366,7 +386,7 @@ def _pg_people_count(pg_result: dict, institution_category: str = '',
 
     医疗机构 = 在岗在编（work_staff）+ 各类编外（logistics_staff）
              + 门诊人数（clinic_num）+ 床位数（bed_num）；
-    其他机构类型 = 在岗员工数量（work_staff，沿用旧行为）。
+    其他机构类型 = 在岗员工（work_staff）+ 各类编外（logistics_staff）。
 
     - 四个分项来自 `ts_institution_scene`，由 collect_from_pg 落在
       `found['staff_parts']`（有值时）。
@@ -378,12 +398,49 @@ def _pg_people_count(pg_result: dict, institution_category: str = '',
     parts = found.get('staff_parts') or {}
     cat, spec = str(institution_category or ''), str(specific_type or '')
     is_medical = ('医疗' in cat) or any(k in spec for k in _MEDICAL_SPECIFIC_HINTS)
-    if is_medical:
-        total = sum(int(parts.get(k) or 0) for k in
-                    ('work_staff', 'logistics_staff', 'clinic_num', 'bed_num'))
-        if total > 0:
-            return total
+    total = _people_count_from_parts(parts, is_medical)
+    if total > 0:
+        return total
     return found.get('people_count')
+
+
+def _people_count_from_parts(parts: dict, is_medical: bool) -> int:
+    """按机构类型汇总同一年的用能人数要素。"""
+    parts = parts or {}
+    total = sum(int(parts.get(k) or 0)
+                for k in ('work_staff', 'logistics_staff'))
+    if is_medical:
+        total += sum(int(parts.get(k) or 0)
+                     for k in ('clinic_num', 'bed_num'))
+    return total
+
+
+def _pg_people_by_year(scenes: list, institution_category: str = '',
+                       specific_type: str = '') -> dict[int, int]:
+    """从全部年度场景记录生成 {year: 当年用能人数}。
+
+    `ts_institution_scene` 按年保存 work_staff / logistics_staff /
+    clinic_num / bed_num。此前只选一年写入 base.people_count，导致
+    最新年人数覆盖全部报告年度；这里保留每个有场景记录年份的独立值。
+    """
+    cat, spec = str(institution_category or ''), str(specific_type or '')
+    is_medical = ('医疗' in cat) or any(k in spec for k in _MEDICAL_SPECIFIC_HINTS)
+    by_year: dict[int, int] = {}
+    for scene in scenes or []:
+        scene = scene or {}
+        year = _int(scene.get('year'), 0)
+        if year <= 0:
+            continue
+        parts = {
+            'work_staff': _int(scene.get('work_staff'), 0),
+            'logistics_staff': _int(scene.get('logistics_staff'), 0),
+            'clinic_num': _int(scene.get('clinic_num'), 0),
+            'bed_num': _int(scene.get('bed_num'), 0),
+        }
+        total = _people_count_from_parts(parts, is_medical)
+        if total > 0:
+            by_year[year] = total
+    return by_year
 
 
 def _expand_energy_monthly(energy_yearly) -> list:
@@ -434,7 +491,7 @@ def _date(v):
         return str(v) if v else ''
 
 
-def parse_audit_year_range(audit_year) -> Tuple[str, str]:
+def parse_audit_year_range(audit_year) -> tuple[str, str]:
     """把 ts_institution_project.audit_year 解析为 (audit_start, audit_end)。
 
     示例：
@@ -465,7 +522,7 @@ def _format_audit_year_part(part: str) -> str:
     return f"{year}年"
 
 
-def parse_data_year_range(data_year) -> Tuple[str, str]:
+def parse_data_year_range(data_year) -> tuple[str, str]:
     """把单个年度字段解析为 (data_start, data_end) ISO 日期。
 
     示例：
@@ -486,7 +543,7 @@ def parse_data_year_range(data_year) -> Tuple[str, str]:
     return start, end
 
 
-def parse_data_period(reference_year, audit_year) -> Tuple[str, str]:
+def parse_data_period(reference_year, audit_year) -> tuple[str, str]:
     """合并 reference_year + audit_year：起点取最早，终点取最晚。
 
     示例：reference_year=2023~2024, audit_year=2025
@@ -529,7 +586,7 @@ def _sunshade(v):
     return mapping.get(s, s)
 
 
-def _collect_from_pg_impl(pg: PgDataQuery, project_name: str) -> Dict[str, Any]:
+def _collect_from_pg_impl(pg: PgDataQuery, project_name: str) -> dict[str, Any]:
     """collect_from_pg 的实现体。统一通过 PgDataQuery 查询，避免硬编码字段与实际表结构不一致。"""
     result = {
         'found': {},
@@ -548,7 +605,7 @@ def _collect_from_pg_impl(pg: PgDataQuery, project_name: str) -> Dict[str, Any]:
         # 同长取最新（get_institution_project 已按 create_time DESC），并显式告警。
         try:
             live_projects = pg.get_institution_project() or []
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
             live_projects = []
             result['missing'].append(f'项目反查失败（项目表查询异常：{e}）')
         needle = str(project_name or '').strip()
@@ -1042,7 +1099,7 @@ def _collect_from_pg_impl(pg: PgDataQuery, project_name: str) -> Dict[str, Any]:
         # ---- 4a. 本年新建施工项目用电（2026-10-19 接入；5.3 三个指标均需剔除）----
         # 口径（用户定）：scene 按年多版本，has_construction=1 时取 construction_elec_qty；
         # 某年未登记 → 该年 0。落盘到 energy_yearly[].construction_electricity_kwh。
-        _cons_map: Dict[int, float] = {}
+        _cons_map: dict[int, float] = {}
         for _s in (scenes or []):
             _y = _int(_s.get('year'))
             if not _y or _int(_s.get('has_construction')) != 1:
@@ -1053,15 +1110,14 @@ def _collect_from_pg_impl(pg: PgDataQuery, project_name: str) -> Dict[str, Any]:
         for _yd in (result['found'].get('energy_yearly') or []):
             _yd['construction_electricity_kwh'] = _cons_map.get(_int(_yd.get('year')), 0.0)
         if _cons_map:
-            print("[datacollection v2] 本年新建施工项目用电（按年）：%s"
-                  % "、".join(f"{y}:{v:g}kWh" for y, v in sorted(_cons_map.items())))
+            print("[datacollection v2] 本年新建施工项目用电（按年）：{}".format("、".join(f"{y}:{v:g}kWh" for y, v in sorted(_cons_map.items()))))
         # 用能人数分项（2026-09-22 新增）：平台已把「用能人数」的口径要素拆成列——
         #   在岗员工数量 work_staff / 编外人员数量 logistics_staff /
         #   门诊人数 clinic_num / 床位数 bed_num（另有流动人员数量 flow_staff，本口径不计入）
         # 此前只取 work_staff（=只算在编），医疗机构的编外/门诊/床位折算全丢，
         # 会让人均综合能耗（分母）虚高数倍、评价结论从"达标"翻成"超标"。
         # 这里把四个分项如实落盘（供 report 概述与口径审计），合计口径在
-        # build_and_save_project 里按机构类型计算（仅医疗机构求和）。
+        # build_and_save_project 里按机构类型计算（医疗加门诊/床位，其他加编外）。
         staff_parts = {
             'work_staff': _int(scene.get('work_staff'), 0),
             'logistics_staff': _int(scene.get('logistics_staff'), 0),
@@ -1082,6 +1138,17 @@ def _collect_from_pg_impl(pg: PgDataQuery, project_name: str) -> Dict[str, Any]:
         # 用水量与 2.1 概况的床位数使用。
         if _int(scene.get('bed_num'), 0):
             result['found']['bed_num'] = _int(scene.get('bed_num'), 0)
+        # 酒店/公寓床位数按浙江公共建筑 DB33/T 760 使用平台客房床位数和年出租床位数；
+        # 两者落到 hotel_bed_num / annual_rented_bed_num，通用 bed_num 通常为空，
+        # 防止后续把公共建筑床位混入公共机构的用能人数求和。
+        _hotel_beds = _int(scene.get('hotel_bed_num'), 0)
+        _rented_beds = _int(scene.get('annual_rented_bed_num'), 0)
+        if _hotel_beds:
+            result['found']['hotel_bed_num'] = _hotel_beds
+            if _rented_beds:
+                result['found']['annual_rented_bed_num'] = _rented_beds
+            if not result['found'].get('bed_num'):
+                result['found']['bed_num'] = _hotel_beds
         mode_rows = pg.get_institution_scene_mode(
             customer_id=customer_id, scene_id=scene.get('id'),
         ) or []
@@ -1130,7 +1197,7 @@ def _collect_from_pg_impl(pg: PgDataQuery, project_name: str) -> Dict[str, Any]:
     # 现在把库树如实落进 data.json（energy_flow_trees），画图时优先用它；未登记才降级。
     try:
         flow_trees = pg.get_energy_flow_trees(customer_id=customer_id)
-    except Exception as exc:  # noqa: BLE001  —— 表缺失/权限问题不得阻塞整条采集链
+    except Exception as exc:
         flow_trees = []
         result['missing'].append(f'能源流向树读取失败（{exc}）')
     if flow_trees:
@@ -1145,7 +1212,7 @@ def _collect_from_pg_impl(pg: PgDataQuery, project_name: str) -> Dict[str, Any]:
     # ⚠️ 落盘前过测试数据闸：测试行不落 found，改记 missing（见 _looks_like_test）。
     try:
         solar_rows = pg.get_institution_solar(customer_id=customer_id)
-    except Exception as exc:  # noqa: BLE001 —— 表缺失/权限问题不得阻塞整条采集链
+    except Exception as exc:
         solar_rows = []
         result['missing'].append(f'光伏利用登记读取失败（{exc}）')
     solar = solar_rows[0] if solar_rows else None
@@ -1230,8 +1297,8 @@ def _collect_from_pg_impl(pg: PgDataQuery, project_name: str) -> Dict[str, Any]:
 
 def build_and_save_project(
     project_name: str,
-    excel_data: dict = None,
-    pg_result: dict = None,
+    excel_data: dict | None = None,
+    pg_result: dict | None = None,
     version_code: str | None = None,
 ) -> AuditProject:
     """
@@ -1313,7 +1380,7 @@ def build_and_save_project(
     # ---- 图片采集：单位整体外观（scene_img_id）/ 建筑外观（build_img）/ 计量器具照片（device_img）----
     # file id → ts_attachment.attach_url → base_url 拼接 → 下载到 reports/attachments/
     # base_url 未配置时返回空列表，不阻塞采集（照片缺失由 photo_manager 检查提示）。
-    photo_items: List[ImageItem] = []
+    photo_items: list[ImageItem] = []
     # 每项 = (group_id, category, caption, building_name)（2026-10-13 改为四元组）
     #   caption       ：缴费发票等"图注类"分类用（报告内展示）
     #   building_name ：**行归属**，建筑外观照填所属建筑名（来源 ts_institution_build.build_name），
@@ -1401,6 +1468,18 @@ def build_and_save_project(
 
     # 年度能耗 + 平台登记异常（2026-10-13：异常挂到 EnergyYearly.anomalies，供 5.2 写异常说明）
     _yearly = _merge_energy(pg_energy, excel_data.get('energy_yearly', []))
+    # 用能人数按年落盘：data.json → energy_yearly[].people_count。
+    # base.people_count 仍保留所选年份的单值，供第2章概况使用；报告各年的
+    # 人均指标必须分别读对应年度，不能再共用最新年的值。
+    _people_by_year = _pg_people_by_year(
+        pg_result.get('found', {}).get('scenes') or [],
+        pg_institution_category,
+        pg_specific_type,
+    )
+    for _ey in _yearly:
+        _year_people = _people_by_year.get(_int(getattr(_ey, 'year', 0), 0), 0)
+        if _year_people > 0:
+            _ey.people_count = _year_people
     # 注意：本函数里的采集结果变量名是 pg_result（不是 result）——2026-10-13 修 NameError
     _attach_energy_anomalies(_yearly, pg_result.get('found', {}).get('energy_anomalies', []) or [])
 
@@ -1501,7 +1580,7 @@ def build_and_save_project(
             # 用能人数口径（2026-09-22 用户确认）：
             #   医疗机构 = 在岗在编 + 各类编外 + 门诊人数 + 床位数（四项均取自
             #   ts_institution_scene 的 work_staff / logistics_staff / clinic_num / bed_num）；
-            #   其他机构类型 = 沿用 work_staff（在岗员工数量）。
+            #   其他机构类型 = 在岗员工 work_staff + 各类编外 logistics_staff。
             # 说明：标准（standards-values.md）的严格式还含"床位占用比例""年门诊人次/365"，
             # 但 DB 无对应列，故采集侧采用等价要素求和（门诊取人数、床位按满床），
             # 报告 2.1/5.3 按"用能人数=在岗+编外+门诊+床位"口径表述。
@@ -1624,6 +1703,8 @@ def build_and_save_project(
         cooperation=[_dataclass_from_dict(CoopMember, c)
                      for c in pg_result['found'].get('audited_users', [])],
         images=photo_items,
+        # 浙江 DB33/T 760 的客房床位、年出租床位与出租率，5.3 指标计算使用。
+        public_building=_build_public_building_block(pg_result['found']),
     )
 
     # 解析节能管理信息中的附件文件 ID（management_files / award_certificate）
@@ -1631,8 +1712,9 @@ def build_and_save_project(
     # file.base_url 未配置时自动跳过，不阻塞采集。
     enrich_energy_saving_images(proj)
     # 有能源管理制度（energy_management==1）且制度文件存在时：
-    # 下载制度文档 → 提取文字 → LLM 提炼，回填 proj.management（3.1 机构职责 / 3.2 目标方针）。
-    # 缺 key / 文件 / 提取失败均静默降级，不阻塞采集。
+    # 下载制度文档 → 提取文字/必要时 OCR → 保存原文节选并尝试 LLM 提炼。
+    # 处理失败不中断采集，但会把来源 ID、处理状态与错误落进 proj.management，
+    # 防止写作阶段把“附件没解析出来”误写成“制度不存在”。
     enrich_management_info(proj)
     # 计量器具台账附件：下载台账文档 → 提取文字 → 回填 proj.metering.ledger_text（4.2 表4.1 取数）
     enrich_meter_ledger(proj)
@@ -1640,6 +1722,8 @@ def build_and_save_project(
     # 记录集合/对象级数据来源
     proj.data_sources = sr.sources
     proj.data_sources['name'] = 'derived'
+    if proj.public_building:
+        proj.data_sources['public_building'] = 'PG'
     proj.data_sources['buildings'] = first_non_empty_source(
         ('PG', pg_buildings),
         ('Excel', excel_data.get('buildings', [])),
@@ -1695,7 +1779,7 @@ def build_and_save_project(
             from tools.energy_audit.data_collection_cli import detect_area_mismatch
             _area_warn = detect_area_mismatch(
                 pg_result.get('found', {}).get('buildings') or [], _declared_area)
-        except Exception as _area_exc:  # noqa: BLE001 —— 告警失败不得阻塞采集
+        except Exception as _area_exc:
             _area_warn = None
             print(f"[datacollection v2] 建筑面积校验未执行（不影响采集）：{_area_exc}")
         if _area_warn:
@@ -1710,7 +1794,7 @@ def build_and_save_project(
 # 多源合并辅助（PG > Excel）
 # ============================================================
 
-def _merge_buildings(*sources: List[dict]) -> List[BuildingInfo]:
+def _merge_buildings(*sources: list[dict]) -> list[BuildingInfo]:
     """多源建筑信息合并（去重：同名保留第一个来源的）"""
     seen = set()
     result = []
@@ -1723,7 +1807,7 @@ def _merge_buildings(*sources: List[dict]) -> List[BuildingInfo]:
     return result
 
 
-def _merge_energy(pg: List[dict], excel: List[dict]) -> List[EnergyYearly]:
+def _merge_energy(pg: list[dict], excel: list[dict]) -> list[EnergyYearly]:
     """多源能耗数据合并（同一年保留第一个来源的整对象；coefficients 按能源类型跨来源合并）。
 
     优先级 PG > Excel：同一年份以 PG 的整对象为准，但折标煤系数按能源类型
@@ -1747,6 +1831,8 @@ def _merge_energy(pg: List[dict], excel: List[dict]) -> List[EnergyYearly]:
     result = []
     for year, e in seen.items():
         merged = dict(e)
+        if 'people_count' in merged:
+            merged['people_count'] = _int(merged.get('people_count'), 0)
         coeffs = coeff_merges.get(year, {})
         if coeffs:
             merged['coefficients'] = {k: v for k, (v, _) in coeffs.items()}
@@ -1787,7 +1873,7 @@ def _build_energy_anomaly(row: dict) -> EnergyAnomaly:
     )
 
 
-def _attach_energy_anomalies(yearly_list: List[EnergyYearly], rows: List[dict]) -> int:
+def _attach_energy_anomalies(yearly_list: list[EnergyYearly], rows: list[dict]) -> int:
     """把平台登记的异常挂到对应年份的 `EnergyYearly.anomalies`（就地修改），返回落盘条数。
 
     去重键 = (year, period, energy_name)：实测存在**仅差标点**的重复记录，
@@ -1796,7 +1882,7 @@ def _attach_energy_anomalies(yearly_list: List[EnergyYearly], rows: List[dict]) 
     """
     if not rows:
         return 0
-    best: Dict[tuple, EnergyAnomaly] = {}
+    best: dict[tuple, EnergyAnomaly] = {}
     for r in rows:
         a = _build_energy_anomaly(r)
         year = int(r.get('year') or 0)
@@ -1807,7 +1893,7 @@ def _attach_energy_anomalies(yearly_list: List[EnergyYearly], rows: List[dict]) 
         if cur is None or len(a.desc) > len(cur.desc):
             best[key] = a
     dropped = len([r for r in rows if r.get('exception_desc')]) - len(best)
-    by_year: Dict[int, List[EnergyAnomaly]] = {}
+    by_year: dict[int, list[EnergyAnomaly]] = {}
     for (year, _p, _e), a in best.items():
         by_year.setdefault(year, []).append(a)
     total = 0
@@ -1831,16 +1917,16 @@ def _attach_energy_anomalies(yearly_list: List[EnergyYearly], rows: List[dict]) 
 
 
 def _with_chapter6_routes(
-    equipment: List[dict],
+    equipment: list[dict],
     *,
     unit_func: str = '',
     children_func: str = '',
     institution_category: str = '',
     unit_name: str = '',
     unit_type: str = '',
-) -> List[dict]:
+) -> list[dict]:
     """给每条设备写入唯一的设备事实小节和照片目标小节。"""
-    routed: List[dict] = []
+    routed: list[dict] = []
     for item in equipment or []:
         record = dict(item)
         record.update(chapter6_route_for_equipment(
@@ -1857,7 +1943,7 @@ def _with_chapter6_routes(
 
 def _merge_equipment_media(target: dict, incoming: dict) -> None:
     """把后来源的附件并入前来源，不覆盖前来源已有事实。"""
-    def _file_ids(value: Any) -> List[str]:
+    def _file_ids(value: Any) -> list[str]:
         if isinstance(value, (list, tuple, set)):
             return [
                 str(item).strip()
@@ -1914,7 +2000,7 @@ def _merge_equipment_media(target: dict, incoming: dict) -> None:
             target[key] = value
 
 
-def _equipment_merge_key(record: dict) -> Tuple[str, str]:
+def _equipment_merge_key(record: dict) -> tuple[str, str]:
     return (
         re.sub(r"\s+", "", str(record.get("category") or "")).casefold(),
         re.sub(r"\s+", "", str(record.get("name") or "")).casefold(),
@@ -1922,18 +2008,18 @@ def _equipment_merge_key(record: dict) -> Tuple[str, str]:
 
 
 def _merge_equipment(
-    *sources: List[dict],
+    *sources: list[dict],
     unit_func: str = '',
     children_func: str = '',
     institution_category: str = '',
     unit_name: str = '',
     unit_type: str = '',
-) -> List[Equipment]:
+) -> list[Equipment]:
     """同源重复行全部保留；跨源同名同类按出现顺序 nth-to-nth 合并附件。"""
-    merged: List[dict] = []
-    created_source: List[int] = []
+    merged: list[dict] = []
+    created_source: list[int] = []
     for source_index, source in enumerate(sources):
-        prior_by_key: Dict[Tuple[str, str], List[int]] = {}
+        prior_by_key: dict[tuple[str, str], list[int]] = {}
         for index, record in enumerate(merged):
             if created_source[index] < source_index:
                 prior_by_key.setdefault(
@@ -1941,7 +2027,7 @@ def _merge_equipment(
                     [],
                 ).append(index)
 
-        occurrences: Dict[Tuple[str, str], int] = {}
+        occurrences: dict[tuple[str, str], int] = {}
         for raw in source or []:
             incoming = dict(raw)
             key = _equipment_merge_key(incoming)
@@ -1953,7 +2039,7 @@ def _merge_equipment(
                 continue
             merged.append(incoming)
             created_source.append(source_index)
-    routed: List[Equipment] = []
+    routed: list[Equipment] = []
     for item in merged:
         record = dict(item)
         record.update(chapter6_route_for_equipment(
@@ -1968,7 +2054,7 @@ def _merge_equipment(
     return routed
 
 
-def _fill_meter_counts(metering: dict, energy_meter: List[dict]) -> dict:
+def _fill_meter_counts(metering: dict, energy_meter: list[dict]) -> dict:
     """meter 表（ts_institution_energy_meter）数据回填计量信息：
 
     data_type 1=电表 2=水表；表数取版本归一后记录的 meter_count。
@@ -2007,7 +2093,7 @@ def _merge_metering(*sources: dict) -> MeteringInfo:
     return MeteringInfo()
 
 
-def _merge_shared_offices(*sources: List[dict]) -> List[SharedOfficeUnit]:
+def _merge_shared_offices(*sources: list[dict]) -> list[SharedOfficeUnit]:
     """多源合署办公明细合并。同单位同楼层保留先出现的来源（PG 优先于 Excel）。"""
     seen = set()
     result = []
@@ -2021,7 +2107,7 @@ def _merge_shared_offices(*sources: List[dict]) -> List[SharedOfficeUnit]:
     return result
 
 
-def _merge_energy_saving(*sources: List[dict]) -> List[EnergySaving]:
+def _merge_energy_saving(*sources: list[dict]) -> list[EnergySaving]:
     """多源节能管理信息合并。
 
     去重：统计年有效时按年去重；统计年为空的记录不再丢弃（DB 该列允许 NULL，

@@ -234,7 +234,10 @@ proj = build_and_save_project(project_name, excel_data=excel_data, pg_result=res
 > 采集器现在按口径带出——`work_staff`（在岗员工）/ `logistics_staff`（编外人员）/
 > `clinic_num`（**门诊人数**）/ `bed_num`（床位数）→ `base.work_staff`·`logistics_staff`·`clinic_num`·`beds_count`；
 > **医疗机构 `base.people_count` = 在岗 + 编外 + 门诊 + 床位**（`pg_collector._pg_people_count`），
-> 其他机构类型 = `work_staff`。`flow_staff`（流动人员数量）已采集、当前**不计入**。
+> 其他机构类型 = `work_staff` + `logistics_staff`（在岗员工 + 编外人员）。
+> 采集器同时从全部年度场景生成 `energy_yearly[].people_count`；`base.people_count` 仅作为
+> 第2章概况的单值和旧项目回退值，各年度人均指标必须使用对应年度人数。
+> `flow_staff`（流动人员数量）已采集、当前**不计入**。
 > 依据：`ea-calculation/SKILL.md` 指标表与 `standards-values.md`《医院用能人数计算规则》（严格式还含
 > 床位占用比例、年门诊人次/365，DB 无对应列 → 采集侧用等价要素求和，报告按此口径表述）。
 >
@@ -355,7 +358,7 @@ for m in missing_items:
   · 设备: 空调 12台, 照明 45类, 办公 30类
   · 计量: 有监测系统
 
-⚠️ 缺失项【待补充】:
+⚠️ 缺失项【待补充数据】:
   · 建筑信息（ts_institution_build）
   · 乙方审计组长: 请联系管理员获取
 
@@ -401,7 +404,7 @@ PG连接失败 → psycopg2 异常向上抛出（当前代码无降级逻辑）
 
 - ✅ 数据真实，不编造、不修改原始数据
 - ✅ 来源明确，字段来源写入 `data_sources`（PG / Excel / default）
-- ✅ 缺失标记【待补充】并主动反馈
+- ✅ 缺失标记【待补充数据】并主动反馈
 - ✅ 结构统一，输出标准 AuditProject
 - ✅ **采集必须走 repo 工具链**（`tools/energy_audit/` 的 `pg_collector`/`pg_query`/`data_collection_cli`/`excel_processor`/`file_resolver`），PG 连接配置走 `db_config.get_pg_config()`，不得硬编码密码
 
@@ -410,5 +413,5 @@ PG连接失败 → psycopg2 异常向上抛出（当前代码无降级逻辑）
 - ❌ 编造数据
 - ❌ 静默留空或自动填充
 - ❌ 输出专业诊断结论（COP/节能潜力/设备诊断）
-- ❌ **手写 psycopg2 直连脚本或现场探测表结构**（历史事故：worker 因工具链不可用自建 collect*.py，导致版本不过滤、图片不采集、人员不落地，最终报告 20 处【待补充】）。工具链不可用时（import 失败），**停下来报告断链原因**，不得自行造轮子
+- ❌ **手写 psycopg2 直连脚本或现场探测表结构**（历史事故：worker 因工具链不可用自建 collect*.py，导致版本不过滤、图片不采集、人员不落地，最终报告出现 20 处旧 `【待补充】`）。工具链不可用时（import 失败），**停下来报告断链原因**，不得自行造轮子
 - ❌ 对版本冲突数据做多数投票静默消解（必须告警）

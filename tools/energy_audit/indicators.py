@@ -31,7 +31,7 @@ from tools.energy_audit.project_data import is_valid_coefficient
 logger = logging.getLogger(__name__)
 
 
-def special_energy_map(equipment) -> Dict[int, Dict[str, float]]:
+def special_energy_map(equipment) -> dict[int, dict[str, float]]:
     """特殊设备（独立计量且登记了当年电量）→ {年: {'kwh': 合计, 'area': 配套面积合计}}。
 
     口径（2026-10-19 用户定，见 chapter5-spec.md《5.3 剔除项》）：
@@ -48,7 +48,7 @@ def special_energy_map(equipment) -> Dict[int, Dict[str, float]]:
             return obj.get(key, default)
         return getattr(obj, key, default)
 
-    out: Dict[int, Dict[str, float]] = {}
+    out: dict[int, dict[str, float]] = {}
     for e in equipment or []:
         if str(_g(e, 'category', '') or '').strip() != '特殊设备':
             continue
@@ -58,10 +58,10 @@ def special_energy_map(equipment) -> Dict[int, Dict[str, float]]:
         if isinstance(vals, str):
             try:
                 vals = json.loads(vals)
-            except Exception:  # noqa: BLE001
+            except Exception:
                 vals = []
         area = float(_g(e, 'match_area', 0) or 0)
-        per_year: Dict[int, float] = {}
+        per_year: dict[int, float] = {}
         for it in (vals if isinstance(vals, list) else []):
             if not isinstance(it, dict):
                 continue
@@ -414,7 +414,7 @@ _SUBTYPE_DEFAULT = {
 }
 
 
-def _segments(key: str) -> List[str]:
+def _segments(key: str) -> list[str]:
     """'高等教育·本科及以上' → ['高等教育', '本科及以上']。"""
     return [s for s in str(key or '').split('·') if s]
 
@@ -491,7 +491,7 @@ def build_sub_type(metric: str, children_label: str = '', climate_zone: str = ''
     """
     if sub_type:
         return sub_type
-    parts: List[str] = []
+    parts: list[str] = []
     if children_label:
         parts.append(children_label)
     if metric == 'unit_area_heating':
@@ -578,7 +578,7 @@ def _db_config():
         from .db_config import get_pg_config
     except ImportError:  # 脚本直跑（python indicators.py）时无包上下文
         # Fallback to the shared path resolver so we don't duplicate the walk logic.
-        from tools.energy_audit._paths import PROJECT_ROOT  # noqa: F401
+        from tools.energy_audit._paths import PROJECT_ROOT
         from tools.energy_audit.db_config import get_pg_config
     return get_pg_config()
 
@@ -632,7 +632,7 @@ def lookup_benchmark_from_db(field_type: str = '10', limit_type: str = 'A',
            "WHERE (deleted IS NULL OR deleted = 0)",
            "AND field_type = %s",
            "AND limit_type = %s"]
-    params: List = [field_type, limit_type]
+    params: list = [field_type, limit_type]
     if group_func is not None:
         sql.append("AND COALESCE(group_func, '') = %s")
         params.append(group_func)
@@ -890,7 +890,7 @@ class YearlyEnergyData:
     heating_cost_wan: float = 0
     petrol_cost_wan: float = 0
     # 持久化折标煤系数（优先于 DB / 默认值）
-    coefficients: Dict[str, float] = field(default_factory=dict)
+    coefficients: dict[str, float] = field(default_factory=dict)
 
     def get_coefficient(self, energy_type: str) -> float:
         """获取折标煤系数：优先使用持久化系数，否则走三级兜底（DB / 用户 / 默认）。
@@ -1242,7 +1242,7 @@ def calc_water_indicator(
         'venue': 'water_per_area',
         'service': 'water_per_person',
     }
-    metric = metric_map.get(institution_type, 'water_per_person')
+    metric_map.get(institution_type, 'water_per_person')
 
     # 医院：单位开放床日用水量
     if institution_type == 'medical':
@@ -1346,7 +1346,7 @@ def calc_water_indicator(
 
 
 def calc_baseline(
-    yearly_data: List[YearlyEnergyData],
+    yearly_data: list[YearlyEnergyData],
 ) -> dict:
     """
     建筑能耗基准（用量 + 费用）
@@ -1497,7 +1497,9 @@ def energy_yearly_to_yearly_energy_data(ey, base) -> YearlyEnergyData:
         transportation_petrol_kg=float(ey.petrol_kg or 0),
         transportation_diesel_kg=float(ey.diesel_kg or 0),
         building_area=float(base.building_area or 0),
-        people_count=float(base.people_count or 0),
+        # 年度人数优先；旧项目无 energy_yearly[].people_count 时才回退 base。
+        people_count=float(getattr(ey, 'people_count', 0)
+                           or base.people_count or 0),
         electricity_cost_wan=float(ey.electricity_cost_wan or 0),
         water_cost_wan=float(ey.water_cost_wan or 0),
         natural_gas_cost_wan=float(ey.natural_gas_cost_wan or 0),
@@ -1553,6 +1555,11 @@ def compute_project_indicators(project) -> dict:
         'building_area': float(base.building_area or 0),
         'garage_area': 0.0,  # 地下车库面积（D8 分母口径）
         'people_count': float(base.people_count or 0),
+        'people_by_year': {
+            str(ey.year): float(getattr(ey, 'people_count', 0)
+                                or base.people_count or 0)
+            for ey in (project.energy_yearly or [])
+        },
         'beds_count': int(base.beds_count or 0),
         'yearly': [],
         'baseline': {},
@@ -1606,7 +1613,10 @@ def compute_project_indicators(project) -> dict:
 
     yearly_results = []
     for yd in yd_objects:
-        year_item = {'year': yd.year}
+        year_item = {
+            'year': yd.year,
+            'people_count': float(yd.people_count or 0),
+        }
 
         # 二级维度查询串（2026-09-20）：分档/等级·气候区/场馆类型·省市档 等，
         # 逐指标计算——表2 用「·供暖类型」，其余用「·气候区/省市档」。

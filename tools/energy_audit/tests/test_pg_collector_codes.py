@@ -161,3 +161,136 @@ def test_public_building_missing_province_is_added_to_collection_gaps():
 
     assert "所属省份（公共建筑类型路由必需）" in result["missing"]
 
+
+def test_public_building_block_uses_only_registered_bed_values():
+    module = _load_pg_collector()
+
+    block = module._build_public_building_block(
+        {
+            "hotel_bed_num": 200,
+            "annual_rented_bed_num": 43800,
+            "bed_num": 0,
+        }
+    )
+
+    assert block == {
+        "hotel_bed_num": 200,
+        "annual_rented_bed_num": 43800,
+        "occupancy": 0.6,
+        "occupancy_basis": "平台登记年出租床位数 ÷（客房床位数×365）",
+    }
+
+
+def test_public_building_block_does_not_infer_occupancy_without_bed_count():
+    module = _load_pg_collector()
+
+    assert module._build_public_building_block(
+        {
+            "hotel_bed_num": 0,
+            "annual_rented_bed_num": 43800,
+            "bed_num": 200,
+        }
+    ) == {"annual_rented_bed_num": 43800}
+
+
+def test_pg_people_count_includes_logistics_staff_for_medical_institution():
+    module = _load_pg_collector()
+    pg_result = {
+        "found": {
+            "people_count": 578,
+            "staff_parts": {
+                "work_staff": 578,
+                "logistics_staff": 302,
+                "clinic_num": 2000,
+                "bed_num": 570,
+            },
+        }
+    }
+
+    assert module._pg_people_count(pg_result, "医疗机构", "") == 3450
+
+
+def test_pg_people_count_includes_logistics_staff_for_non_medical_institution():
+    module = _load_pg_collector()
+    pg_result = {
+        "found": {
+            "people_count": 120,
+            "staff_parts": {
+                "work_staff": 120,
+                "logistics_staff": 35,
+                "clinic_num": 999,
+                "bed_num": 88,
+            },
+        }
+    }
+
+    assert module._pg_people_count(pg_result, "党政机关", "") == 155
+
+
+def test_pg_people_count_non_medical_only_adds_logistics_staff():
+    module = _load_pg_collector()
+    pg_result = {
+        "found": {
+            "staff_parts": {
+                "work_staff": 80,
+                "logistics_staff": 12,
+                "clinic_num": 300,
+                "bed_num": 40,
+            },
+        }
+    }
+
+    assert module._pg_people_count(pg_result, "教育机构", "高校") == 92
+
+
+def test_pg_people_count_falls_back_when_staff_parts_are_absent():
+    module = _load_pg_collector()
+
+    assert module._pg_people_count(
+        {"found": {"people_count": 66}},
+        "党政机关",
+        "",
+    ) == 66
+
+
+def test_pg_people_by_year_keeps_each_scene_years_count():
+    module = _load_pg_collector()
+    scenes = [
+        {"year": 2025, "work_staff": 200, "logistics_staff": 34,
+         "clinic_num": 999, "bed_num": 88},
+        {"year": 2024, "work_staff": 200, "logistics_staff": 29},
+        {"year": 2023, "work_staff": 200, "logistics_staff": 28},
+        {"year": 2022, "work_staff": 0, "logistics_staff": 0},
+    ]
+
+    assert module._pg_people_by_year(scenes, "党政机关", "") == {
+        2023: 228,
+        2024: 229,
+        2025: 234,
+    }
+
+
+def test_pg_people_by_year_uses_medical_four_part_formula():
+    module = _load_pg_collector()
+    scenes = [
+        {
+            "year": 2025,
+            "work_staff": 100,
+            "logistics_staff": 20,
+            "clinic_num": 300,
+            "bed_num": 80,
+        },
+        {
+            "year": 2024,
+            "work_staff": 90,
+            "logistics_staff": 15,
+            "clinic_num": 280,
+            "bed_num": 75,
+        },
+    ]
+
+    assert module._pg_people_by_year(scenes, "医疗机构", "") == {
+        2024: 460,
+        2025: 500,
+    }
+

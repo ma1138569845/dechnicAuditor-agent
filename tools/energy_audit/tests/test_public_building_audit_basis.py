@@ -194,12 +194,37 @@ class PublicBuildingAuditBasisTests(unittest.TestCase):
 
     def test_month_range_uses_chinese_conference_format(self):
         self.assertEqual(
+            basis_module.format_month_range("2026年9月", "2026年11月"),
+            "2026年9月—2026年11月",
+        )
+        self.assertEqual(
             basis_module.format_month_range("2025-06", "2025-07"),
             "2025年6月—2025年7月",
         )
         self.assertEqual(
             basis_module.format_month_range("", "2025-07"),
             "",
+        )
+
+    def test_period_values_keep_audit_time_separate_from_audit_period(self):
+        periods = basis_module.normalize_public_building_periods(
+            {
+                "audit_start": "2026年9月",
+                "audit_end": "2026年11月",
+                "audit_period": "2030年1月—2031年12月",
+                "data_start": "2023-01-01",
+                "data_end": "2025-12-31",
+                "base_period": "2025年1月—2025年6月",
+            }
+        )
+
+        self.assertEqual(
+            periods,
+            {
+                "audit_time": "2026年9月—2026年11月",
+                "audit_cycle": "2023年1月1日—2025年12月31日",
+                "base_period": "2025年1月1日—2025年6月30日",
+            },
         )
 
 

@@ -13,7 +13,7 @@
 | S1 | 分诊 | default | 用户诉求 | 加载 `energy-audit-routing` | 轨道判定 | ≥2 项目 → 转 editor（批量轨） |
 | S2 | 采集 | datacollection | PG / Excel / config | `tools/energy_audit/data_collection_cli.py <项目名>` | `data.json` + 采集报告 | 版本冲突必须告警；工具链 import 失败 → **停下报告断链** |
 | S3 | V1 验证 | datava | `data.json` | `data_verification_agent.py <项目名> --mode DATA_CHECK` | `validation.json`、`diagnosis_chapter7_material.txt` | exit 1 缺输入→回问用户；exit 2 P0→停 |
-| S4 | 计算 + 第5章 | caliber | `data.json`+`validation.json` | `caliber_agent.py <项目名>` | `indicators.json`、`chapter5.md`、`charts/*.png`、`chapter5_figures.json` | 图表只能生成一次；单图失败在清单标 `status=missing` 并记录原因，其余图照常生成；缺数据标【待补充】，不编造 |
+| S4 | 计算 + 第5章 | caliber | `data.json`+`validation.json` | `caliber_agent.py <项目名>` | `indicators.json`、`chapter5.md`、`charts/*.png`、`chapter5_figures.json` | 图表只能生成一次；单图失败在清单标 `status=missing` 并记录原因，其余图照常生成；缺数据标【待补充数据】并登记 `missing_items.json`，不编造 |
 | S5 | 第5章就位 | caliber | `chapter5.md` | `prepare_chapter_md.py <项目名>` | `chapter_md/ch5_import.md` | exit 2（装配稿早于计算产物）→ 人工确认后 `--force` |
 | S6 | V2 复核 | datava | `indicators.json` | `… --mode INDICATOR_REVIEW` | `indicator_review.json` | P0（如评价与数值不符）→ 停 |
 | S7 | 写章 批1 | author | S2~S6 产物 + 蓝本 | 契约 → 蓝本 → 第1~4章写作 | `chapter_md/ch1~ch4.md` | 每章落盘；收工重跑契约脚本 |

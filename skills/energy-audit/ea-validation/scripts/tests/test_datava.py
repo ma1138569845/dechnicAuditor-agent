@@ -16,12 +16,12 @@ from typing import Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import pytest  # noqa: E402
+import pytest
 
-from datava import mode_data_check as v1  # noqa: E402
-from datava import mode_indicator_review as v2  # noqa: E402
-from datava import mode_report_review as v3  # noqa: E402
-from datava.common import (  # noqa: E402
+from datava import mode_data_check as v1
+from datava import mode_indicator_review as v2
+from datava import mode_report_review as v3
+from datava.common import (
     EXIT_BLOCK,
     EXIT_OK,
     SEV_P0,
@@ -1255,6 +1255,263 @@ def _table_block(
     return v3.Block("tbl", 0, "", table, chapter)
 
 
+@pytest.mark.parametrize("term", v3.PLATFORM_LANGUAGE_BAD)
+def test_global_platform_language_blocks_each_exact_term(term):
+    findings = v3.check_global_platform_language([_block(term, 1)])
+
+    assert findings
+    assert findings[0].code == "V3.STRUCT.PLATFORM_LANGUAGE"
+    assert findings[0].severity == SEV_P0
+
+
+def _document_xml(body: str) -> str:
+    return (
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/'
+        f'wordprocessingml/2006/main"><w:body>{body}</w:body></w:document>'
+    )
+
+
+def test_global_platform_language_scans_table_cells():
+    blocks = [_table_block(8, header=("系统数据",))]
+
+    findings = v3.check_global_platform_language(blocks)
+
+    assert findings
+    assert findings[0].severity == SEV_P0
+
+
+def test_global_platform_language_scans_textbox_text():
+    document_xml = _document_xml(
+        "<w:p><w:r><w:t>第1章 建筑概况</w:t></w:r></w:p>"
+        "<w:p><w:r><w:pict>"
+        "<w:txbxContent><w:p><w:r><w:t>系统数据</w:t></w:r></w:p>"
+        "</w:txbxContent></w:pict></w:r></w:p>"
+    )
+
+    findings = v3.check_global_platform_language(
+        [],
+        document_xml=document_xml,
+    )
+
+    assert findings
+    assert findings[0].severity == SEV_P0
+    assert "系统数据" in findings[0].detail
+
+
+def test_global_platform_language_does_not_join_textbox_paragraphs():
+    document_xml = _document_xml(
+        "<w:p><w:r><w:t>第1章 建筑概况</w:t></w:r></w:p>"
+        "<w:txbxContent>"
+        "<w:p><w:r><w:t>系统</w:t></w:r></w:p>"
+        "<w:p><w:r><w:t>数据</w:t></w:r></w:p>"
+        "</w:txbxContent>"
+    )
+
+    findings = v3.check_global_platform_language(
+        [],
+        document_xml=document_xml,
+    )
+
+    assert findings == []
+
+
+def test_global_platform_language_does_not_scan_appendix():
+    document_xml = _document_xml(
+        "<w:p><w:r><w:t>第1章 建筑概况</w:t></w:r></w:p>"
+        "<w:p><w:r><w:t>正文不含禁用词。</w:t></w:r></w:p>"
+        "<w:p><w:r><w:t>附录1 建筑能耗数据信息表</w:t></w:r></w:p>"
+        "<w:p><w:r><w:t>附录保留系统数据原字段。</w:t></w:r></w:p>"
+    )
+
+    assert v3.check_global_platform_language(
+        [], document_xml=document_xml
+    ) == []
+
+
+def test_global_platform_language_normalizes_spaces_inside_term():
+    findings = v3.check_global_platform_language([_block("平台 未登记", 1)])
+
+    assert findings
+    assert findings[0].severity == SEV_P0
+
+
+def test_global_platform_language_allows_normal_platform_content():
+    blocks = [
+        _block("项目已建设空调系统智能控制平台。", 6),
+        _block("项目依托信息化平台开展运行分析。", 8),
+        _block("项目形成科研创新平台。", 2),
+    ]
+
+    assert v3.check_global_platform_language(blocks) == []
+
+
+def test_allowed_platform_phrase_does_not_mask_banned_status():
+    blocks = [_block("智能控制平台未登记相关数据。", 1)]
+
+    findings = v3.check_global_platform_language(blocks)
+
+    assert findings
+    assert "未登记" in findings[0].detail
+
+
+def test_chapter3_cannot_deny_uploaded_management_document():
+    raw = {
+        "energy_saving": [
+            {
+                "statistical_year": 2024,
+                "energy_management": 1,
+                "management_files": "2127275371533201408",
+            }
+        ],
+        "management": {
+            "source_management_files": "2127275371533201408",
+            "source_attachment_names": ["水电费管理办法.pdf"],
+            "attachment_processing_status": "resolve_failed",
+        },
+    }
+    blocks = [
+        _block("第3章 能源资源管理状况", 3),
+        _block("能源管理资料中未见能源管理制度，节能管理缺少制度支撑。", 3),
+    ]
+
+    findings = v3.check_management_document_consistency(blocks, raw)
+
+    assert findings
+    assert findings[0].severity == SEV_P0
+    assert "水电费管理办法.pdf" in findings[0].detail
+
+
+def test_chapter3_cannot_infer_absence_when_attachment_extraction_failed():
+    raw = {
+        "energy_saving": [
+            {
+                "statistical_year": 2024,
+                "energy_management": 1,
+                "management_files": "2127275371533201408",
+            }
+        ],
+        "management": {
+            "attachment_processing_status": "extract_failed",
+        },
+    }
+    blocks = [
+        _block("第3章 能源资源管理状况", 3),
+        _block("浙江清华长三角研究院专家公寓未单独设立能源管理机构。", 3),
+    ]
+
+    findings = v3.check_management_document_consistency(blocks, raw)
+
+    assert findings
+    assert findings[0].severity == SEV_P0
+    assert "附件处理状态" in findings[0].detail
+
+
+def test_chapter3_without_management_document_keeps_existing_fallback():
+    blocks = [
+        _block("第3章 能源资源管理状况", 3),
+        _block("该单位未见能源管理制度。", 3),
+    ]
+
+    assert v3.check_management_document_consistency(
+        blocks,
+        {"energy_saving": [], "management": {}},
+    ) == []
+
+
+def test_chapter3_text_extracted_allows_only_supported_facts():
+    raw = {
+        "energy_saving": [
+            {
+                "statistical_year": 2024,
+                "energy_management": 1,
+                "management_files": "2127275371533201408",
+            }
+        ],
+        "management": {
+            "source_management_files": "2127275371533201408",
+            "source_attachment_names": ["水电费管理办法.pdf"],
+            "attachment_processing_status": "text_extracted",
+            "management_document_excerpt": (
+                "后勤保障部门负责水电费统计，水电费按固定单价结算。"
+            ),
+            "attachment_diagnostics": [
+                {
+                    "download_status": "downloaded",
+                    "extraction_status": "text_layer",
+                }
+            ],
+        },
+    }
+    blocks = [
+        _block("第3章 能源资源管理状况", 3),
+        _block(
+            "单位已印发《水电费管理办法》，后勤保障部门负责水电费统计。",
+            3,
+        ),
+    ]
+
+    assert v3.check_management_document_consistency(blocks, raw) == []
+
+
+def test_chapter3_partial_extraction_blocks_unsupported_absence_claim():
+    raw = {
+        "energy_saving": [
+            {
+                "statistical_year": 2024,
+                "energy_management": 1,
+                "management_files": "2127275371533201408,2127310228101899776",
+            }
+        ],
+        "management": {
+            "attachment_processing_status": "text_extracted_partial",
+            "management_document_excerpt": "已提取部分制度内容。",
+            "attachment_diagnostics": [
+                {
+                    "download_status": "downloaded",
+                    "extraction_status": "text_layer",
+                },
+                {
+                    "download_status": "not_found",
+                    "extraction_status": "not_started",
+                },
+            ],
+        },
+    }
+    blocks = [
+        _block("第3章 能源资源管理状况", 3),
+        _block("单位尚未建立节能目标。", 3),
+    ]
+
+    findings = v3.check_management_document_consistency(blocks, raw)
+
+    assert findings
+    assert findings[0].severity == SEV_P0
+
+
+def test_chapter3_absence_gate_does_not_cross_positive_clauses():
+    raw = {
+        "energy_saving": [
+            {
+                "statistical_year": 2024,
+                "energy_management": 1,
+                "management_files": "2127275371533201408",
+            }
+        ],
+        "management": {
+            "attachment_processing_status": "extract_failed",
+        },
+    }
+    blocks = [
+        _block("第3章 能源资源管理状况", 3),
+        _block(
+            "未发现设备运行异常，能源管理岗位职责已经明确。",
+            3,
+        ),
+    ]
+
+    assert v3.check_management_document_consistency(blocks, raw) == []
+
+
 def _fixed_public_building_rows():
     return (
         ("建筑物名称", "专家公寓", "建筑面积（m²）", "19418.41"),
@@ -1550,6 +1807,36 @@ def test_placeholder_detection_is_p0():
     assert placeholder and placeholder[0].severity == SEV_P0
 
 
+def test_new_pending_data_placeholder_is_p0_when_unregistered():
+    blocks = [_block("建筑面积：【待补充数据】", 2)] + [
+        _table_block(1) for _ in range(6)
+    ]
+
+    findings = v3.check_tables_and_placeholders(blocks)
+
+    assert any(
+        finding.code == "V3.STRUCT.PLACEHOLDER"
+        for finding in findings
+    )
+
+
+def test_new_pending_data_placeholder_is_p1_when_registered():
+    blocks = [_block("建筑面积：【待补充数据】", 2)] + [
+        _table_block(1) for _ in range(6)
+    ]
+    registry = [{"field": "building_area", "label": "建筑面积", "location": "2.2"}]
+
+    findings = v3.check_tables_and_placeholders(blocks, registry)
+    placeholder = [
+        finding
+        for finding in findings
+        if finding.code == "V3.STRUCT.PLACEHOLDER_REGISTERED"
+    ]
+
+    assert placeholder
+    assert placeholder[0].severity == SEV_P1
+
+
 def test_province_rules_count():
     enough = [
         _block("1.6 省级节能规章", 1),
@@ -1573,6 +1860,29 @@ def test_chapter6_dynamic_subsections_requirement():
     ]
     codes = {f.code for f in v3.check_chapter6_structure(blocks)}
     assert "V3.STRUCT.CHAPTER6_SUBSECTIONS" in codes
+
+
+def test_chapter6_counts_captions_and_drawings_inside_photo_table():
+    class PhotoCell:
+        def __init__(self, text):
+            self.text = text
+            self.paragraphs = (FakeParagraph(text),)
+
+    class PhotoTable:
+        rows = (
+            FakeRow((PhotoCell("图6.1 空调主机照片"), PhotoCell("图6.2 水泵照片"))),
+        )
+        _tbl = type("PhotoTableElement", (), {"xml": "<w:drawing/><w:drawing/>"})()
+
+    blocks = [
+        _block("第6章 主要能源资源利用系统分析", 6),
+        _block("6.1 用电系统运行分析", 6),
+        v3.Block("tbl", 0, "", PhotoTable(), 6),
+    ]
+
+    codes = {f.code for f in v3.check_chapter6_structure(blocks)}
+
+    assert "V3.STRUCT.CHAPTER6_FIG_COUNT" not in codes
 
 
 def test_chapter6_rejects_equipment_row_dump_in_composition_paragraph():
@@ -2507,6 +2817,19 @@ def test_appendix_table_captions_restart_at_one_per_appendix():
         _table_block(8, ("月份", "电量")),
     ]
     codes = {finding.code for finding in v3.check_tables_and_placeholders(blocks)}
+    assert "V3.STRUCT.TABLE_CAPTION" not in codes
+    assert "V3.STRUCT.APPENDIX_TABLE_NUMBER" not in codes
+
+
+def test_table_of_contents_appendix_entry_does_not_change_body_table_scope():
+    blocks = [
+        _block("附录1：建筑基本信息及设备统计表\t81", 8),
+        _block("表8.1 审计结论统计表", 8),
+        _table_block(8, ("项目", "结果")),
+    ]
+
+    codes = {finding.code for finding in v3.check_tables_and_placeholders(blocks)}
+
     assert "V3.STRUCT.TABLE_CAPTION" not in codes
     assert "V3.STRUCT.APPENDIX_TABLE_NUMBER" not in codes
 

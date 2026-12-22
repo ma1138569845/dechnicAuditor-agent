@@ -1,5 +1,4 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 """能源审计技能发布器：repo skills/energy-audit/ → 主 hermes skills + 各 profile skills 单向发布。
 
 用法:
@@ -48,6 +47,7 @@ ROLE_MATRIX = {
     "ea-validation": ["datava"],
     "ea-calculation": ["caliber", "author"],
     "ea-authoring": ["author"],
+    "ea-data-ingest": ["datacollection", "datava"],
 }
 # knowledger 仅装 energy-audit-core（共享口径），其专属 knowledge-tools /
 # structured-document-rag 在 profile 独立分类目录（sync 不管理，勿在此矩阵声明）
@@ -86,10 +86,10 @@ def _utf8_stdout() -> None:
             continue
         try:
             fh.reconfigure(encoding="utf-8", errors="replace")   # type: ignore[attr-defined]
-        except Exception:  # noqa: BLE001
+        except Exception:
             try:
                 fh.reconfigure(errors="replace")                 # type: ignore[attr-defined]
-            except Exception:  # noqa: BLE001
+            except Exception:
                 pass
 
 
@@ -128,7 +128,7 @@ def md5(p):
             pass
         else:
             data = data.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
-    return hashlib.md5(data).hexdigest()
+    return hashlib.md5(data, usedforsecurity=False).hexdigest()
 
 
 def copy_tree(src, dst, dry_run=False):
@@ -158,7 +158,7 @@ def copy_tree(src, dst, dry_run=False):
 # 无营销词；六必填字段；tags 非空。纯正则实现，不引入 yaml 依赖；仅告警不阻断发布。
 REQUIRED_FIELDS = ("name", "description", "version", "author", "license", "platforms")
 MARKETING = re.compile(
-    r"\b(powerful|comprehensive|seamless|revolutionary|cutting-edge|state-of-the-art)\b", re.I
+    r"\b(powerful|comprehensive|seamless|revolutionary|cutting-edge|state-of-the-art)\b", re.IGNORECASE
 )
 
 
@@ -169,12 +169,12 @@ def check_skill_meta(skill_dir):
         text = open(p, encoding="utf-8").read()
     except OSError:
         return ["SKILL.md 不可读"]
-    m = re.search(r"^---\s*$(.*?)^---\s*$", text, re.M | re.S)
+    m = re.search(r"^---\s*$(.*?)^---\s*$", text, re.MULTILINE | re.DOTALL)
     if not m:
         return ["frontmatter 无法解析"]
     fm = m.group(1)
     problems = []
-    dm = re.search(r"^description:\s*(.+?)\s*$", fm, re.M)
+    dm = re.search(r"^description:\s*(.+?)\s*$", fm, re.MULTILINE)
     if not dm:
         problems.append("缺 description")
     else:
@@ -187,9 +187,9 @@ def check_skill_meta(skill_dir):
         if mm:
             problems.append(f"description 含营销词 {mm.group(0)}")
     for f in REQUIRED_FIELDS:
-        if not re.search(r"^%s:\s*\S" % f, fm, re.M):
+        if not re.search(rf"^{f}:\s*\S", fm, re.MULTILINE):
             problems.append(f"缺字段 {f}")
-    if not re.search(r"^\s*tags:\s*\[?[^\s\]]", fm, re.M):
+    if not re.search(r"^\s*tags:\s*\[?[^\s\]]", fm, re.MULTILINE):
         problems.append("缺 tags")
     return problems
 
@@ -277,7 +277,7 @@ def main():
         prof_skills = os.path.join(HERMES_HOME, "profiles", prof, "skills", "energy-audit")
         print(f"== profile: {prof} ==")
         if not os.path.isdir(os.path.join(HERMES_HOME, "profiles", prof)):
-            print(f"  [跳过] profile 不存在")
+            print("  [跳过] profile 不存在")
             continue
         for s, profs in ROLE_MATRIX.items():
             if prof not in profs:

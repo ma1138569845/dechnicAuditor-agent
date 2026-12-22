@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# -*- coding: utf-8 -*-
 """prepare_writing_context.py — 生成/刷新"三批写章接续契约" <项目>/chapter_md/_context.md
 
 用途（2026-09-18 新增）：三批写章采用"批间不信上文、只信文件"的策略，本文件就是
@@ -19,7 +18,6 @@ import argparse
 import importlib.util
 import json
 import os
-import re
 import sys
 from datetime import datetime
 
@@ -35,6 +33,194 @@ VALUE_KEYS = (
     "kgce_per_m2", "kgce_per_person", "kwh_per_m2", "kwh_per_person",
     "m3_per_person", "m3_per_bed", "value", "v", "water_value",
 )
+
+
+def management_context_lines(data: dict) -> list[str]:
+    """把第3章管理制度附件的事实与处理状态注入写作契约。
+
+    作者必须区分“未收到文件”和“文件已收到但当前无法解析”。本函数只陈述
+    业务数据与处理状态，不在缺资料时生成任何管理机制存在或不存在的结论。
+    """
+    def _safe_int(value) -> int:
+        try:
+            return int(float(value or 0))
+        except (TypeError, ValueError):
+            return 0
+
+    def _is_one(value) -> bool:
+        return str(value).strip().lower() in {"1", "true", "是", "有"}
+
+    def _is_zero(value) -> bool:
+        return str(value).strip().lower() in {"0", "false", "否", "无"}
+
+    def _cell(value, limit: int = 160) -> str:
+        return str(value or "—").replace("|", "／").replace("\n", " ")[:limit]
+
+    management = data.get("management") or {}
+    savings = [
+        row for row in (data.get("energy_saving") or [])
+        if isinstance(row, dict)
+    ]
+    savings.sort(
+        key=lambda row: _safe_int(row.get("statistical_year")),
+        reverse=True,
+    )
+    target = next(
+        (
+            row for row in savings
+            if _is_one(row.get("energy_management"))
+            and str(row.get("management_files") or "").strip()
+        ),
+        savings[0] if savings else {},
+    )
+
+    flag = management.get("source_management_flag")
+    if flag is None:
+        flag = target.get("energy_management")
+    files = str(
+        management.get("source_management_files")
+        or target.get("management_files")
+        or ""
+    ).strip()
+    names = [
+        str(name).strip()
+        for name in (management.get("source_attachment_names") or [])
+        if str(name).strip()
+    ]
+    diagnostics = [
+        row for row in (management.get("attachment_diagnostics") or [])
+        if isinstance(row, dict)
+    ]
+    if not names:
+        names = [
+            str(row.get("name") or "").strip()
+            for row in diagnostics
+            if str(row.get("name") or "").strip()
+        ]
+    status = str(management.get("attachment_processing_status") or "").strip()
+    if files and not status:
+        status = "unprocessed"
+
+    org = str(management.get("management_org") or "").strip()
+    policy = str(management.get("management_policy") or "").strip()
+    excerpt = str(management.get("management_document_excerpt") or "").strip()
+    chars = _safe_int(management.get("management_document_chars"))
+    ocr_used = _is_one(management.get("management_document_ocr_used"))
+
+    if (
+        flag is None
+        and not files
+        and not org
+        and not policy
+        and not status
+        and not diagnostics
+    ):
+        return []
+
+    status_labels = {
+        "processed": "全文提炼完成",
+        "text_extracted": "文字已提取，等待作者据原文写作",
+        "text_extracted_partial": "部分附件文字已提取，仍有附件未完成",
+        "source_unavailable": "文件地址未配置，未下载",
+        "resolve_failed": "附件文件未解析到",
+        "download_failed": "附件下载失败",
+        "unsupported_type": "附件类型不支持文字提取",
+        "extract_failed": "附件已收到，但文字提取失败",
+        "unprocessed": "附件尚未进入文字提取",
+        "no_attachment": "已填写有制度，但制度文件 ID 为空",
+    }
+    status_text = status_labels.get(status, status or "未处理")
+    document_text = _cell("、".join(names) or files or "未填写附件", limit=300)
+    flag_text = (
+        "1（有制度）"
+        if _is_one(flag)
+        else "0（无制度）"
+        if _is_zero(flag)
+        else "空（未填写）"
+    )
+
+    lines = [
+        "### 第3章管理事实（硬约束）",
+        "",
+        "> 本表是第3章写作的事实门。附件存在性、下载/提取状态与已提炼字段均只"
+        "取自已保存的项目数据；状态缺失按“未处理”处理，不得自行补全。",
+        "",
+        "| 项 | 值 |",
+        "|---|---|",
+        f"| 制度字段 | {flag_text} |",
+        f"| 制度文件 | {document_text} |",
+        f"| 附件处理状态 | {status_text} |",
+        f"| 原文提取 | {chars} 字符；OCR={'是' if ocr_used else '否'} |",
+        f"| 已提炼机构职责 | {_cell(org, limit=300)} |",
+        f"| 已提炼目标方针 | {_cell(policy, limit=300)} |",
+        "",
+    ]
+
+    if _is_one(flag) and files:
+        lines += [
+            "> 已确认制度文件存在。**不得写“未见制度”“未建立制度”"
+            "“未制定能源管理制度”**。提取失败只表示当前无法核对正文，"
+            "应写清已收到文件及【待核实】/【待补充数据】，不能据此反推制度不存在。",
+            "",
+        ]
+    if status in {
+        "source_unavailable",
+        "resolve_failed",
+        "download_failed",
+        "unsupported_type",
+        "extract_failed",
+        "unprocessed",
+        "text_extracted_partial",
+    }:
+        lines += [
+            f"> 当前附件处理状态为“{status_text}”。不得据此写机构、岗位、目标或"
+            "制度不存在的否定结论；正文只可写文件名称、已收到事实，并将无法核对"
+            "的具体内容标为【待核实】或【待补充数据】。",
+            "",
+        ]
+
+    if diagnostics:
+        lines += [
+            "| 附件 | 下载 | 提取 | 字符数 | OCR | 错误 |",
+            "|---|---|---|---|---|---|",
+        ]
+        for row in diagnostics[:8]:
+            lines.append(
+                f"| {_cell(row.get('name') or row.get('group_id'))} "
+                f"| {_cell(row.get('download_status'))} "
+                f"| {_cell(row.get('extraction_status'))} "
+                f"| {row.get('text_chars') or 0} "
+                f"| {'是' if row.get('ocr_used') else '否'} "
+                f"| {_cell(row.get('error'))} |"
+            )
+        if len(diagnostics) > 8:
+            lines.append(f"\n> 另有 {len(diagnostics) - 8} 条附件诊断未展开。")
+        lines.append("")
+
+    if org:
+        lines += [
+            "**已提炼的机构职责事实**：",
+            "",
+            f"> {org}",
+            "",
+        ]
+    if policy:
+        lines += [
+            "**已提炼的目标方针事实**：",
+            "",
+            f"> {policy}",
+            "",
+        ]
+    if excerpt:
+        lines += [
+            "**制度原文节选（可直接支持 3.1/3.2，不得超出原文扩写）**：",
+            "",
+            "```text",
+            excerpt,
+            "```",
+            "",
+        ]
+    return lines
 
 
 def _load_chapter6_contracts():
@@ -251,7 +437,7 @@ def public_building_table_context_lines(buildings) -> list[str]:
         )
         building_name = values["name"]
         if building_name == "—":
-            building_name = "【待补充】"
+            building_name = "【待补充数据】"
         caption = f"表2.{index} {building_name}建筑信息统计"
         lines += [
             f"**{caption}**",
@@ -291,31 +477,10 @@ def public_building_ch1_context_lines(base, data) -> list[str]:
     """Render the chapter 1 period and applicable audit-basis contract."""
     base = base or {}
     data = data or {}
-    audit_time = PUBLIC_BUILDING_AUDIT_BASIS.format_month_range(
-        base.get("audit_start"), base.get("audit_end")
-    )
-    if not audit_time:
-        audit_time = str(base.get("audit_period") or "【待补充】")
-
-    data_start = str(base.get("data_start") or "").strip()
-    data_end = str(base.get("data_end") or "").strip()
-    audit_cycle = PUBLIC_BUILDING_AUDIT_BASIS.format_full_period(
-        f"{data_start}—{data_end}"
-        if data_start and data_end
-        else base.get("audit_period")
-    )
-    if not audit_cycle:
-        audit_cycle = "【待补充】"
-
-    base_period = PUBLIC_BUILDING_AUDIT_BASIS.format_full_period(
-        base.get("base_period")
-    )
-    if not base_period and data_end[:4].isdigit():
-        base_period = PUBLIC_BUILDING_AUDIT_BASIS.format_full_period(
-            data_end[:4]
-        )
-    if not base_period:
-        base_period = "【待补充】"
+    periods = PUBLIC_BUILDING_AUDIT_BASIS.normalize_public_building_periods(base)
+    audit_time = periods["audit_time"] or "【待补充数据】"
+    audit_cycle = periods["audit_cycle"] or "【待补充数据】"
+    base_period = periods["base_period"] or "【待补充数据】"
 
     lines = [
         "### 1.3 审计周期（固定三段）",
@@ -432,10 +597,10 @@ def _utf8_stdout() -> None:
             continue
         try:
             fh.reconfigure(encoding="utf-8", errors="replace")   # type: ignore[attr-defined]
-        except Exception:  # noqa: BLE001
+        except Exception:
             try:
                 fh.reconfigure(errors="replace")                 # type: ignore[attr-defined]
-            except Exception:  # noqa: BLE001
+            except Exception:
                 pass
 
 
@@ -450,7 +615,7 @@ def norm_std(text) -> str:
     return m.group(1).replace("GBT", "GB/T") if m else ""
 
 
-def load_std_anchors(path: str = None) -> set:
+def load_std_anchors(path: str | None = None) -> set:
     """解析 standards-values.md 的 ★来源锚点 → {(标准号, 表号)}。"""
     import re
     anchors = set()
@@ -619,7 +784,7 @@ def extract_section(md_text: str, name: str):
 
 def blueprint_body(inst_type: str, category: str, limit: int):
     """返回 (小节标题, 正文, 是否截断, 告警文本)。任何一步失败都返回可解释的告警，不抛。"""
-    name, note = BLUEPRINT_SECTIONS[blueprint_key(inst_type, category)]
+    name, _note = BLUEPRINT_SECTIONS[blueprint_key(inst_type, category)]
     path = blueprint_path()
     if not path:
         return "", "", False, ("⚠️ 找不到蓝本文件 `audit-examples.md`"
@@ -976,6 +1141,18 @@ def main(argv=None) -> int:
     is_shandong_pb = family.is_shandong_public_building
     is_zhejiang_pb = family.is_zhejiang_public_building
     is_zhejiang_pi = family.is_zhejiang_public_institution
+    public_building_periods = (
+        PUBLIC_BUILDING_AUDIT_BASIS.normalize_public_building_periods(base)
+        if is_zhejiang_pb
+        else {}
+    )
+    if is_zhejiang_pb and not public_building_periods["audit_time"]:
+        print(
+            "[错误] 浙江公共建筑 1.3 审计时间无效："
+            "audit_start/audit_end 缺失或无法解析；"
+            "不得改用 audit_period。"
+        )
+        return 1
     try:
         pb_resolved = resolve_public_building_type(base) if is_pb else {}
     except DictionaryCodeError as exc:
@@ -999,25 +1176,36 @@ def main(argv=None) -> int:
         "",
         "| 项 | 值 | 来源 |",
         "|---|---|---|",
-        f"| 单位全称 | {base.get('unit_name') or '【待补充】'} | data.json → base.unit_name |",
+        f"| 单位全称 | {base.get('unit_name') or '【待补充数据】'} | data.json → base.unit_name |",
         # 委托单位（2026-09-29 接线）：1.1 委托句**只认这个值**；无值就写"委托……对该单位"，
         # 禁止凭记忆补专名（烟台曾写出无源区名被判 P0）。口径＝直接用平台数据，不做质量过滤。
-        f"| 委托单位 | {base.get('entrust_unit') or '（平台无登记 → 1.1 写“委托……对该单位”，不写单位名）'}"
+        f"| 委托单位 | {base.get('entrust_unit') or '（未取得 → 1.1 写“委托……对该单位”，不写单位名）'}"
         " | data.json → base.entrust_unit |",
-        f"| 审计期 | {base.get('audit_period') or '【待补充】'} | data.json → base.audit_period |",
-        f"| 基准期 | {base.get('base_period') or '【待补充】'} | data.json → base.base_period |",
-        f"| 建筑面积（m²） | {base.get('building_area') or '【待补充】'} | data.json → base.building_area |",
-        f"| 用能人数 | {base.get('people_count') or '【待补充】'} | data.json → base.people_count |",
+        f"| 审计期 | {base.get('audit_period') or '【待补充数据】'} | data.json → base.audit_period |",
+        f"| 基准期 | {base.get('base_period') or '【待补充数据】'} | data.json → base.base_period |",
+        f"| 建筑面积（m²） | {base.get('building_area') or '【待补充数据】'} | data.json → base.building_area |",
+        f"| 用能人数 | {base.get('people_count') or '【待补充数据】'} | data.json → base.people_count |",
         (f"| 机构类型 | 公共建筑（{family.region}） / {pb_subtype} | data.json / indicators.json |"
          if is_pb else
          (f"| 机构类型 | 公共机构（浙江） / "
-          f"{(ind.get('public_institution') or {}).get('subtype') or '【待补充】'} "
+          f"{(ind.get('public_institution') or {}).get('subtype') or '【待补充数据】'} "
           "| data.json / indicators.json |"
           if is_zhejiang_pi else
-         f"| 机构类型 | {ind.get('institution_type') or base.get('institution_category') or '【待补充】'} | data.json / indicators.json |")),
+         f"| 机构类型 | {ind.get('institution_type') or base.get('institution_category') or '【待补充数据】'} | data.json / indicators.json |")),
         f"| 报告族 | {family.label} | data.json → base.unit_type + base.province / indicators.json |",
         f"| 标准包 | {family.standard_pack or 'energy-audit-core/references/standards-values.md（山东公共机构）'} | 报告族路由 |",
     ]
+    yearly_people = [
+        f"{row.get('year')}年 {row.get('people_count')} 人"
+        for row in (data.get("energy_yearly") or [])
+        if isinstance(row, dict) and row.get("people_count")
+    ]
+    if yearly_people:
+        lines.insert(
+            len(lines) - 1,
+            f"| 年度用能人数 | {'；'.join(yearly_people)} | "
+            "data.json → energy_yearly[].people_count |",
+        )
     if is_pb:
         lines += [
             f"| {key} | {value} | data.json → base.unit_func + base.children_func |"
@@ -1095,7 +1283,7 @@ def main(argv=None) -> int:
             node = ind.get(key)
             if not isinstance(node, dict):
                 continue
-            value, vkey = pick_value(node)
+            value, _vkey = pick_value(node)
             bench = node.get("benchmark") or {}
             quota = " / ".join(
                 str(bench.get(k)) for k in quota_keys if bench.get(k) is not None
@@ -1123,7 +1311,7 @@ def main(argv=None) -> int:
                     "高于3级（限额值）": "高于约束值",
                 }.get(str(grade_text), grade_text)
             lines.append(
-                f"| {label} | {value if value is not None else '【待补充】'} {unit} | {quota} "
+                f"| {label} | {value if value is not None else '【待补充数据】'} {unit} | {quota} "
                 f"| {std}（来源 {bench.get('来源') or '—'}；锚点 {anchor}） | {grade_text} |"
             )
         baseline = ind.get("baseline") or {}
@@ -1190,10 +1378,10 @@ def main(argv=None) -> int:
     # 空调与供暖控制方式（2026-09-29 接入）：第7章 7.1「C 类机会问题」第 1 个方向的**唯一**
     # 依据是 data.json → metering.cold_control_type（采集自 ts_institution_scene）。
     # 此前它只写在契约的"C 类只开放…"那句里、不显示值，写 7.1 时看不见 → C 类整类漏写。
-    # 这里把它连同取值一并摆到台面上；缺键直接显示【待补充】，避免"库里填了、快照没接、
+    # 这里把它连同取值一并摆到台面上；缺键直接显示【待补充数据】，避免"库里填了、快照没接、
     # 报告里整类不写"这种静默漏写（2026-09-29 烟台法院实测缺键即源于快照早于接线）。
     _cc = metering.get("cold_control_type")
-    _cc_show = _cc if _has(_cc) else "【待补充】"
+    _cc_show = _cc if _has(_cc) else "【待补充数据】"
     lines += [
         "",
         "### 空调与供暖控制方式（第7.1 C 类依据）",
@@ -1395,7 +1583,7 @@ def main(argv=None) -> int:
         "- 称谓：首次出现用**单位全称**，其后可在括号内给简称；正文禁止「贵单位／本单位」。",
         "- 时间口径：`审计期`（被审计年度）、`基准期` 三个字不要混用；格式 `YYYY年M月—YYYY年M月`（全角 —）。",
         "- 指标名称：与第二节表格中的名称逐字一致（不同机构类型取水指标名称不同）。",
-        "- 占位语义：`【待补充】`= 数据缺失待人工补录；`【待核验】`= 标准/定额未取得权威原文；`【待核实】`= 数据存疑已提请单位确认。",
+        "- 占位语义：`【待补充数据】`= 数据缺失待人工补录；`【待核验】`= 标准/定额未取得权威原文；`【待核实】`= 数据存疑已提请单位确认。",
         "- 措辞与禁词：见 `energy-audit-style/references/rules.md`（评价短语、禁词表、句法骨架）。",
         # ★2026-09-28 归因下沉（淄博一四八医院样板对照的产物）：此前"归因下沉三律"只写在
         #   rules.md 里，而本契约对 rules.md 只有一行路径引用——模型不读就绕过。此处改为
@@ -1512,7 +1700,7 @@ def main(argv=None) -> int:
          "| 本机构类型小节 | 公共机构章节骨架（只学形态） |"
          if is_zhejiang_pi else
          f"| 本机构类型小节 | {blueprint_section(ind.get('institution_type'), base.get('institution_category'))} |"),
-        "| 可复用（形态 + 固定表述） | 章节骨架 / 表格习惯 / 措辞粒度；1.1 定义段、1.3 三段式、1.5 审计过程、1.6 依据清单、4.1 计量六条、5.3 指标定义等固定表述 |",
+        "| 可复用（形态 + 固定表述） | 章节骨架 / 表格习惯 / 措辞粒度；1.1 定义段、1.3 三段式、1.5 审计过程、1.6 依据清单、4.1 计量六条等固定表述（5.3 指标定义/公式符号/变量说明/结论句由脚本模板确定性生成并锁定，不属 author 可复用/可改写表述） |",
         "| **必须替换为本项目数据** | 单位名 / 地址 / 人数 / 面积 / 能耗 / 费用 / 设备 / 定额取值 / 问题与建议 |",
         "| 交付前自检 | `python <skills>/ea-validation/scripts/verify_variables_provenance.py <项目名> [--blueprint <本类成稿.md>]` |",
         "",
@@ -1561,6 +1749,7 @@ def main(argv=None) -> int:
         "## 六、本批可用素材（写作输入；先用现成的，不要临场编）",
         "",
     ]
+    lines += management_context_lines(data)
 
     # 6.1 第7章诊断素材（S3 产出）
     diag = diagnosis_digest(pdir)
@@ -1598,10 +1787,10 @@ def main(argv=None) -> int:
         "**同类成稿参考（按章取全文）**：`reference_library.search_local_references(chapter, tags)`"
         "（本地打分、离线可用；无同类型时返回空并给出 note，**不要用不相关报告充当参考**）",
         "",
-        (f"- tags 至少含 `institution_category={inst_cat or '【待补充】'}`、"
+        (f"- tags 至少含 `institution_category={inst_cat or '【待补充数据】'}`、"
          f"`building_subtype={pb_subtype}`；`chapter` 取本章名（如 `第7章`）。"
          if is_pb else
-         f"- tags 至少含 `institution_category={inst_cat or '【待补充】'}`；`chapter` 取本章名（如 `第7章`）。"),
+         f"- tags 至少含 `institution_category={inst_cat or '【待补充数据】'}`；`chapter` 取本章名（如 `第7章`）。"),
         "- 想跨库扩大召回：`energy_audit_rag_search`（多路召回 + 重排，返回带 route/rerank 可解释）。",
         "- **查依据/条文原文**（定额出自哪一条、规范怎么要求、办法怎么规定）："
         "`energy_audit_rag_search(query, kbs=\"standards\")` —— 命中定额标准库 + 技术规范库的"
@@ -1613,9 +1802,9 @@ def main(argv=None) -> int:
 
     # 七、参考证据登记（钩子 2）：先把模板备好，再把当前登记状态照出来
     ensure_evidence_log(md_dir)
-    ev_path, ev_counts, _ev_exists = evidence_log_state(pdir)
+    _ev_path, ev_counts, _ev_exists = evidence_log_state(pdir)
     ev_rows = "；".join(
-        f"{c} {'✓ ' + str(ev_counts[c]) + ' 行' if ev_counts[c] else '— 未登记'}"
+        f"{c} {'✓ ' + str(ev_counts[c]) + ' 行' if ev_counts[c] else '— 0 行'}"
         for c in REQUIRED_EVIDENCE_CHAPTERS)
     lines += [
         "## 七、参考证据登记（**S14 闸门会查**）",

@@ -126,7 +126,7 @@ except ImportError as e:
 #  数据提取
 # ================================================================
 
-def extract_yearly_data(proj: AuditProject) -> List[YearlyEnergyData]:
+def extract_yearly_data(proj: AuditProject) -> list[YearlyEnergyData]:
     """从 AuditProject 提取 YearlyEnergyData 列表
 
     2026-09-20 补：注入车库面积（D8 分母剔除）与费用字段——与
@@ -152,7 +152,11 @@ def extract_yearly_data(proj: AuditProject) -> List[YearlyEnergyData]:
             transportation_petrol_kg=float(getattr(ey, 'petrol_kg', 0) or 0),
             transportation_diesel_kg=float(getattr(ey, 'diesel_kg', 0) or 0),
             building_area=float(getattr(proj.base, 'building_area', 0) or 0),
-            people_count=float(getattr(proj.base, 'people_count', 0) or 0),
+            people_count=float(
+                getattr(ey, 'people_count', 0)
+                or getattr(proj.base, 'people_count', 0)
+                or 0
+            ),
             coefficients=dict(getattr(ey, 'coefficients', {}) or {}),
             # 费用字段（5.4 费用基准「三条规则」输入；缺失=0）
             electricity_cost_wan=float(getattr(ey, 'electricity_cost_wan', 0) or 0),
@@ -203,7 +207,7 @@ def _resolve_heating_area(proj) -> float:
 
 def calc_all_indicators(
     proj: AuditProject,
-    yearly_data: List[YearlyEnergyData],
+    yearly_data: list[YearlyEnergyData],
 ) -> dict:
     """计算全部5项指标 + 定额对标 + 能耗基准"""
     if not yearly_data:
@@ -225,7 +229,10 @@ def calc_all_indicators(
         'project': getattr(proj.base, 'unit_name', ''),
         'year': latest.year,
         'building_area': getattr(proj.base, 'building_area', 0),
-        'people_count': getattr(proj.base, 'people_count', 0),
+        'people_count': latest.people_count,
+        'people_by_year': {
+            str(d.year): float(d.people_count or 0) for d in yearly_data
+        },
         'institution_type': inst_type,
         'sub_type': {'unit_area_non_heating': st_non_heating, 'unit_area_elec': st_elec,
                      'per_capita_energy': st_capita, 'water_indicator': st_water,
@@ -566,7 +573,7 @@ def build_shandong_public_building_spec(proj: AuditProject, raw: dict) -> dict:
     years = []
     for ey in sorted(getattr(proj, "energy_yearly", []) or [], key=lambda x: x.year):
         year = int(ey.year)
-        year_key = str(year)
+        str(year)
         raw_row = _raw_year_row(raw, year)
         override = _year_override(raw, "public_building", year)
         merged = {**raw_row, **override}
@@ -1374,7 +1381,7 @@ def _save_standard_chapter5(
     metrics: list[dict],
     skip_charts: bool,
 ) -> Path:
-    config, manifest = _standard_chapter5_assets(proj, spec, out_dir, skip_charts)
+    _config, manifest = _standard_chapter5_assets(proj, spec, out_dir, skip_charts)
     chapter5 = render_standard_chapter5(
         spec=spec,
         results=results,
@@ -1736,7 +1743,7 @@ def run_caliber(
         return {"error": "工具导入失败"}
 
     print(f"\n{'='*60}")
-    print(f"📊 Caliber — 能耗指标计算与第5章生成")
+    print("📊 Caliber — 能耗指标计算与第5章生成")
     print(f"{'='*60}")
     print(f"项目: {project_name}")
 
@@ -1842,6 +1849,9 @@ def run_caliber(
         config = {
             'building_area': getattr(proj.base, 'building_area', 0),
             'people_count': getattr(proj.base, 'people_count', 0),
+            'people_by_year': {
+                str(d.year): d.people_count for d in yearly_data
+            },
             'unit_name': getattr(proj.base, 'unit_name', project_name),
             'chart_dir': str(out_dir / 'charts'),
             # 机构类型与床位数：5.3.4 取水公式分支依据（2026-09-05 修复：
@@ -1852,6 +1862,7 @@ def run_caliber(
             # 供 chapter5 拼 sub_type；否则教育类只能取默认档
             'unit_func': getattr(proj.base, 'unit_func', '') or '',
             'children_func': getattr(proj.base, 'children_func', '') or '',
+            'specific_type': getattr(proj.base, 'specific_type', '') or '',
             'city': getattr(proj.base, 'city', '') or '',
             'district': getattr(proj.base, 'district', '') or '',
             'address': getattr(proj.base, 'address', '') or '',
@@ -1915,7 +1926,7 @@ def run_caliber(
     }
 
 
-def _build_energy_data_dict(yearly_data: List[YearlyEnergyData], proj: AuditProject) -> dict:
+def _build_energy_data_dict(yearly_data: list[YearlyEnergyData], proj: AuditProject) -> dict:
     """将 YearlyEnergyData 列表转为 chapter5_agent 所需的 energy_data dict 格式"""
     energy_data = {}
     for d in yearly_data:
@@ -1958,7 +1969,7 @@ def _build_energy_data_dict(yearly_data: List[YearlyEnergyData], proj: AuditProj
     return energy_data
 
 
-def _get_monthly(proj, year: int, field: str) -> List[float]:
+def _get_monthly(proj, year: int, field: str) -> list[float]:
     """从 AuditProject 中提取某年的月度数据"""
     for ey in getattr(proj, 'energy_yearly', []):
         if getattr(ey, 'year', 0) == year:

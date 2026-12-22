@@ -212,7 +212,7 @@ N行 × 5列。表头行自动生成。数据源 `ts_project_audited_user`。
 })
 ```
 
-缺失字段标 `【待补充】`，不捏造数据。审计组/配合人员缺失时记 P1 问题，V3 审查与 report_qa 扫表格占位。
+缺失字段标 `【待补充数据】` 并登记到 `missing_items.json`，不捏造数据。审计组/配合人员缺失时记 P1 问题，V3 审查与 report_qa 扫表格占位。
 
 ---
 
@@ -239,7 +239,8 @@ def _iso_to_cn(date_str: str) -> str:
 ### 使用位置
 
 - `load_from_project()`: `'audit_period': b.audit_period`、`'base_period': b.base_period`（项目表审计期/基准期，YYYY年M月—YYYY年M月）
-- audit_start/end 同理（如果使用了ISO格式）
+- `audit_start`/`audit_end` 的读取端同时接受中文年月和 ISO 年月；带“日”的值归一到月
+- `audit_start`/`audit_end` 只用于审计时间，不得在解析失败时回填 `audit_period`
 
 ### Pitfall
 

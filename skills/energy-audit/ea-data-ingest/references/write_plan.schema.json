@@ -1,0 +1,163 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dechnic.local/schemas/energy-audit/write_plan.schema.json",
+  "title": "Energy Audit Draft Write Plan",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "job_id",
+    "customer_id",
+    "mode",
+    "records"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "job_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "customer_id": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "project_id": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "mode": {
+      "const": "fill_blanks"
+    },
+    "generated_at": {
+      "type": "string"
+    },
+    "summary": {
+      "type": "object"
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/record"
+      }
+    }
+  },
+  "$defs": {
+    "record": {
+      "type": "object",
+      "required": [
+        "record_id",
+        "domain",
+        "operation",
+        "record_key",
+        "values",
+        "evidence",
+        "confidence",
+        "issues",
+        "idempotency_key"
+      ],
+      "properties": {
+        "record_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "domain": {
+          "const": "energy"
+        },
+        "operation": {
+          "const": "upsert"
+        },
+        "record_key": {
+          "type": "object",
+          "required": [
+            "year",
+            "dataType",
+            "energyCode"
+          ]
+        },
+        "values": {
+          "type": "object",
+          "required": [
+            "year",
+            "dataType",
+            "energyCode",
+            "energyUnit",
+            "granularity",
+            "isAlone",
+            "datas"
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "path",
+              "file",
+              "method"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "file": {
+                "type": "string"
+              },
+              "sheet": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "row": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "cell": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "quote": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "method": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "assumptions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 16
+        }
+      }
+    }
+  }
+}

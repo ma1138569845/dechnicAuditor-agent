@@ -140,7 +140,7 @@ kanban 流水线中报告环节由 author 拆 3 张串行卡完成（2026-09-05 
 | 卡1 | 第2章 | `references/chapter-guides-1-4.md` | LLM 生成 + 建筑参数表/图片，落 `chapter_md/ch2.md` |
 | 卡1 | 第3章 | `references/chapter-guides-1-4.md` | LLM 生成（制度/痛点/成效），落 `chapter_md/ch3.md` |
 | 卡1 | 第4章 | `references/chapter-guides-1-4.md` | LLM 生成（4.1 固定文字 / 4.2 计量配备+表4.1+图4.1 / 4.3 统计成效及问题），落 `chapter_md/ch4.md`；**只三节，无 4.4** |
-| 卡2 | 第5章 | `ea-calculation`（caliber 产出 chapter5.md + 图表；装配稿 `chapter_md/ch5_import.md` 由 `prepare_chapter_md.py` 就位，见 `ea-calculation/SKILL.md`） | **在装配稿上补写分析叙述段后落 md（不导入 docx），数值禁重算**（5.2 四段式 / 5.3 定义段+结论评价段 / 5.4 规则段+逐品种推导，按 chapter5-templates.md）；计算与写作口径见 `ea-calculation/references/chapter5-spec.md` + `chapter5-templates.md`（author 已装配该技能供只读引用，**禁止运行其 scripts/ 重算任何数值**） |
+| 卡2 | 第5章 | `ea-calculation`（caliber 产出 chapter5.md + 图表；装配稿 `chapter_md/ch5_import.md` 由 `prepare_chapter_md.py` 就位，见 `ea-calculation/SKILL.md`） | **在装配稿上补写分析叙述段后落 md（不导入 docx），数值禁重算**（5.2 四段式 / 5.4 规则段+逐品种推导）；**5.3 的定义段、公式符号、式中变量说明、标准注、用能人数说明、表后结论句已由 caliber/chapter5_agent 按 chapter5_53_templates.py 确定性生成并逐字锁定，author 不得改写/补写/删减/重排**（ea_docx_asserts.py::ch5_53_template 阻断级校验）；计算与写作口径见 `ea-calculation/references/chapter5-spec.md` + `chapter5-templates.md`（author 已装配该技能供只读引用，**禁止运行其 scripts/ 重算任何数值**） |
 | 卡2 | 第6章 | `references/chapter-guides-6-8.md` | LLM 生成（分系统详述），落 `chapter_md/ch6.md` |
 | 卡2 | 第7章 | `references/chapter-guides-6-8.md` | LLM 生成（问题-措施映射），落 `chapter_md/ch7.md` |
 | 卡3 | 第8章 | `references/chapter-guides-6-8.md` | 聚合复用第5/7章结论，落 `chapter_md/ch8.md` |

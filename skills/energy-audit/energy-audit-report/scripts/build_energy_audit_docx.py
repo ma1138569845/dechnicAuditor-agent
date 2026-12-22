@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """能源审计报告装配器（脚本化装配 B1）—— T1 骨架 + T2 章节 + T3 附录 + T4 页眉水印页脚
 
 一次构建报告 docx 的固定版式 + 章节正文 + 附录 + 页眉/水印/页脚：
@@ -85,12 +84,13 @@ def _appendix_caption_title(line):
     return match.group(1).strip() if match else None
 
 
-# 正文占位标记（2026-10-16 用户定）：含【待核实】/【待补充】/【待核验】/【待确认】的**句子**
+# 正文占位标记（2026-10-16 用户定）：含【待核实】/【待补充数据】/【待核验】/【待确认】的**句子**
 # 一律渲染成红字（与 5.2.1 的"注：…异常原因请核实"红注同一色 C00000，但作用于句子级）。
 # 背景：实测岚山"热力数据待补录核实【待核实】"这类话混在长段落里，黑字不易被审核人抓到。
-# 触发词两种写法都认：带括号的【待核实】/【待补充】/【待核验】/【待确认】，以及不带括号的裸写法
+# 触发词两种写法都认：带括号的占位标记，以及不带括号的裸写法。
+# 2026-11-10 起以【待补充数据】为准，旧【待补充】继续兼容识别。
 # "待核实"（实测 5.2.4、5.4.2、第6章 都有裸写法；只盯括号形式会漏一半）。
-VERIFY_MARK_RE = re.compile(r"【待(?:核实|补充|核验|确认)】|待核实")
+VERIFY_MARK_RE = re.compile(r"【待(?:核实|补充数据|补充|核验|确认)】|待核实")
 W_NS_DECL = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
 BULLET_CHAR = "\uf06c"  # Wingdings 实心圆点（对齐 45 页终稿）
 
@@ -905,7 +905,7 @@ def _ensure_hf_parts(doc):
     调用时机必须在 add_section 之后（否则创建会被节克隆串件）。
     """
     if len(doc.sections) < 2:
-        print("WARN: 期望 ≥2 节（前置/正文），实际 %d 节" % len(doc.sections))
+        print(f"WARN: 期望 ≥2 节（前置/正文），实际 {len(doc.sections)} 节")
     pre = doc.sections[0]
     pre.header.is_linked_to_previous = False
     for body in doc.sections[1:]:          # 正文节 + 附录2 横向节 + 之后的节
@@ -956,7 +956,7 @@ def _inject_header_footer(out_path, unit):
     ftr_path = os.path.join(_ASSETS_DIR, "footer_template.xml")
     for p in (hdr_path, hdr_pre_path, ftr_path):
         if not os.path.exists(p):
-            print("WARN: 模板缺失 %s，跳过页眉页脚注入" % p)
+            print(f"WARN: 模板缺失 {p}，跳过页眉页脚注入")
             return
     with open(hdr_path, encoding="utf-8") as f:
         hdr = f.read().replace("{{UNIT}}", unit)
@@ -969,10 +969,10 @@ def _inject_header_footer(out_path, unit):
     with zipfile.ZipFile(out_path) as src:
         sec_maps = _hf_target_map(src)
         if len(sec_maps) < 2:
-            print("WARN: 文档节数=%d（期望 ≥2），按首节处理" % len(sec_maps))
+            print(f"WARN: 文档节数={len(sec_maps)}（期望 ≥2），按首节处理")
         pre_map, body_map = sec_maps[0], sec_maps[1]
         if pre_map["footer"]:
-            print("WARN: 前置节存在页脚引用 %s（应为空）" % pre_map["footer"])
+            print("WARN: 前置节存在页脚引用 {}（应为空）".format(pre_map["footer"]))
         override = {}
         for name in pre_map["header"]:
             override[name] = hdr_pre
@@ -983,9 +983,10 @@ def _inject_header_footer(out_path, unit):
                 override[name] = ftr
         if len(pre_map["header"]) != 1 or len(body_map["header"]) != 1 \
                 or len(body_map["footer"]) != 1 or pre_map["footer"]:
-            print("WARN: 节引用异常（前置 header=%d footer=%d；正文 header=%d footer=%d）"
-                  % (len(pre_map["header"]), len(pre_map["footer"]),
-                     len(body_map["header"]), len(body_map["footer"])))
+            print(
+                f"WARN: 节引用异常（前置 header={len(pre_map['header'])} footer={len(pre_map['footer'])}；"
+                f"正文 header={len(body_map['header'])} footer={len(body_map['footer'])}）"
+            )
         with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as dst:
             for item in src.infolist():
                 fn = item.filename
@@ -1323,10 +1324,11 @@ def _render_formula_line(doc, line, omml):
                 _body(doc, seg.strip())
         else:
             xml = omml.get(f"FORMULA{seg}")
-            if xml:
-                _formula_para(doc, xml)
-            else:
-                print(f"WARN: 公式库缺少 FORMULA{seg}")
+            if not xml:
+                raise RuntimeError(
+                    f"公式库缺少 FORMULA{seg}（模板强依赖的 OMML 公式，缺失即阻断装配）"
+                )
+            _formula_para(doc, xml)
 
 
 def _figure(doc, caption, images, project_dir, figure_issues=None):
@@ -1732,7 +1734,7 @@ def validate_reporting_period_tables(project_dir, data):
     """不完整年度只能出现在正文说明中，不得进入任何报告表格。"""
     incomplete_years = set(REPORTING_PERIODS.incomplete_report_years(data))
     if not incomplete_years:
-        return None
+        return
 
     violations = []
     report_paths = [
@@ -1764,7 +1766,7 @@ def validate_reporting_period_tables(project_dir, data):
             "指标表及逐月附表中移除："
             + "；".join(violations[:8])
         )
-    return None
+    return
 
 
 def _info_rows(base, data):
@@ -1784,8 +1786,8 @@ def _info_rows(base, data):
          c.get("gender", ""), c.get("position", "")]
         for c in data.get("cooperation", [])
     ]
-    team = [["组内职务", "姓名", "学历", "所获资质", "专业"]] + (team_rows or [["【待补充】"] * 5])
-    coop = [["组内职务", "部门", "姓名", "性别", "职务"]] + (coop_rows or [["【待补充】"] * 5])
+    team = [["组内职务", "姓名", "学历", "所获资质", "专业"]] + (team_rows or [["【待补充数据】"] * 5])
+    coop = [["组内职务", "部门", "姓名", "性别", "职务"]] + (coop_rows or [["【待补充数据】"] * 5])
     return institution, team, coop
 
 

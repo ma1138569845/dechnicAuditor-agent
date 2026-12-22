@@ -157,7 +157,7 @@ proj = load_project(unit_name)
 |---|------|------|------|
 | 1 | 单位建筑面积非供暖能耗 | `calc_unit_area_non_heating_energy()` | **Ejfgn**=(综合−供暖−交通)/面积，全口径 |
 | 2 | 常规用能系统单位建筑面积电耗 | `calc_unit_area_electricity()` | (总电−供暖电)/面积 |
-| 3 | 人均综合能耗 | `calc_per_capita_energy()` | 用能人数（**采集侧已按口径落 `base.people_count`**）= 在岗 + 编外 + 门诊人数 + 床位数，仅医疗机构求和；四要素字段名 `base.work_staff/logistics_staff/clinic_num/beds_count`。严格式（含床位占用比例、年门诊/365）见 `standards-values.md`《医院用能人数计算规则》 |
+| 3 | 人均综合能耗 | `calc_per_capita_energy()` | 用能人数逐年取 `energy_yearly[].people_count`，缺失才回退 `base.people_count`。医疗 = 在岗 + 编外 + 门诊人数 + 床位数；其他机构 = 在岗 + 编外；`flow_staff` 不计入。严格式（含床位占用比例、年门诊/365）见 `standards-values.md`《医院用能人数计算规则》 |
 | 4 | 取水指标（医院=单位开放床日用水量 / 机关教育**政务**=人均取水量 / 场馆=单位建筑面积年取水量） | `calc_water_indicator(data, institution_type, bed_count, building_area, sub_type)` | 按机构类型分派口径；旧名 calc_per_capita_water 已弃用；医院缺 bed_count 返回 error 占位（不降级人均）；场馆图书馆/博物馆按 4452 面积定额对标；**政务服务中心自 2026-09-29 改走机关人均口径**（4452 表2"机关"行，通用 25 / 先进 10 m³/(人·a)）→ 见 `standards-values.md` 同名条目与决策 7 |
 | 5 | 单位采暖建筑面积供暖能耗 | `calc_unit_area_heating_energy()` | **有供暖能耗的项目必算**（2026-09-02 新增，DB37/T 2672 表2 定额，详见上节） |
 
@@ -338,7 +338,7 @@ indicators.json 是下游契约：**DataVA V2 INDICATOR_REVIEW 复核它**，aut
    标准: DB37/T 2673-2019《医疗机构能源消耗定额标准》 | 来源: DB
 2. 常规用能系统单位面积电耗: 69.40 kWh/(m²·a)
 3. 人均综合能耗: 1435.00 kgce/(人·a)
-4. 取水指标: 486.00 L/(床·d)（医院床日口径；缺床位 → 【待补充】占位）
+4. 取水指标: 486.00 L/(床·d)（医院床日口径；缺床位 → 【待补充数据】占位）
 5. 单位采暖建筑面积供暖能耗: 8.20 kgce/(m²·a)（有供暖项目）
 6. 建筑能耗基准 (2022、2023、2024年): ...
 ```
@@ -358,7 +358,7 @@ indicators.json 是下游契约：**DataVA V2 INDICATOR_REVIEW 复核它**，aut
 ## Pitfalls
 
 - **供暖电与非供暖电分离** — 依赖 `heating_energy_kwh`，缺失时假设为 0（非供暖指标会被高估，DataVA V2 会标 `HEATING_NOT_SPLIT`）
-- **医院用水用 bed_count** — 算床日用水量，不用人均；缺 bed_count 返回 error 占位（【待补充】标注，不降级人均取水量，防与 md 层/正式报告打架）
+- **医院用水用 bed_count** — 算床日用水量，不用人均；缺 bed_count 返回 error 占位（【待补充数据】标注，不降级人均取水量，防与 md 层/正式报告打架）
 - **定额来源标注** — 定额来源恒为 `Default`（内置默认，= standards-values.md）；报告须注明所取**标准号+表号+分档**（如 `DB37/T 2671-2019 表1 高等教育·本科及以上`）。DB 与内置不一致由 V2 记告警、不改取值
 - **用水定额字段语义** — 内置默认表用水三元组为（通用值, 先进值, 0)，与能耗（约束/基准/引导）口径不同，报告表述按通用值/先进值
 - **5.2 分节** — 按用能类型动态 H3，只有有数据的类型才生成；表号固定：表5.1 费用统计表 / 5.2 无表 / 5.3 从表5.2 起，图号 5.1 起动态连号
@@ -377,7 +377,7 @@ indicators.json 是下游契约：**DataVA V2 INDICATOR_REVIEW 复核它**，aut
 - ✅ 折标系数严格遵循四级兜底（data.json 持久化值 → DB → 用户 → 内置默认）
 - ✅ 非供暖能耗固定等效电系数 0.31
 - ✅ 标准名透传到 indicators.json（供 1.6 节引用）
-- ✅ 数据缺失标注【待补充】，不编造
+- ✅ 数据缺失标注【待补充数据】，不编造
 - ✅ 第5章写作遵循 `references/chapter5-spec.md`（结构/表号/细节）与 `references/chapter5-templates.md`（模板/生成逻辑）
 
 禁止：

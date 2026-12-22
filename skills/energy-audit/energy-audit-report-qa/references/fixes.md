@@ -202,12 +202,25 @@
 - 改动：`pg_query.get_institution_scene` SELECT 补 `logistics_staff / clinic_num / flow_staff`；
   `pg_collector` 场景块落 `found['staff_parts']`（在岗/编外/门诊/床位/流动 五值）；
   新增 `_pg_people_count()`：**医疗机构 people_count = work_staff + logistics_staff + clinic_num + bed_num**，
-  其他机构类型仍取 work_staff；`ProjectBase` 增 `work_staff/logistics_staff/clinic_num/flow_staff` 四字段（分项落 data.json 可审计）。
+  其他机构类型当时仍取 work_staff（2026-12-17 已补为 work_staff + logistics_staff）；
+  `ProjectBase` 增 `work_staff/logistics_staff/clinic_num/flow_staff` 四字段（分项落 data.json 可审计）。
 - 实证（中医医院）：在岗 300 + 编外 50 + 门诊 470 + 床位 260 = **1080**（此前人工填 820；
   若按旧行为"只取在岗"则为 300 → 人均综合能耗虚高约 3.6 倍，评价会从"低于约束值"翻成"高于约束值"）。
 - 口径依据：`ea-calculation/SKILL.md` 指标表 + `standards-values.md`《医院用能人数计算规则》；
   严格式还含"床位占用比例""年门诊人次/365"，DB 无列 → 采集侧等价要素求和，报告按此口径表述。
 - 未纳入：`flow_staff`（流动人员数量）已采集但不计入当前口径（用户明确列的四项不含它）。
+
+### 2026-12-17 用能人数年度化（修复年度指标共用最新年人数）
+
+- 现象：广饶县广饶街道办事处源表用能人数为 2023 年 228、2024 年 229、2025 年 234，
+  但表 5.4 三列均写 234，2023/2024 人均指标分母也随之算错。
+- 根因：`ts_institution_scene` 已按年保存人数要素，但采集器只选一个场景写入
+  `base.people_count`；`EnergyYearly` 无年度人数字段，Chapter5 又将同一个 `people`
+  复制到每个 `YearlyEnergyData`。
+- 修复：`EnergyYearly` 新增 `people_count`；采集器用 `_pg_people_by_year()` 将全部场景年度
+  汇总写入 `energy_yearly[].people_count`（医疗四要素、其他在岗+编外）；指标转换、
+  `caliber_agent`、Chapter5 表 5.4/5.3.4 均按当年人数计算；旧数据当年人数为 0 时回退
+  `base.people_count`。旧项目需重新采集生成新 `data.json` 后才具备年度人数。
 
 - 现象（用户在报告生成时收到提示"床位数据在PG有记录但采集链未接入"，查证属实）：
   `ts_institution_scene.bed_num` 有值（中医医院 customer 2100168253474533377 = **260**，

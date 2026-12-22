@@ -6,8 +6,14 @@ import { $inboxAvailable } from '@/store/inbox'
 import { type InterfaceMode, shownInMode } from '@/store/interface-mode'
 import { applySidebarNavPrefs } from '@/store/sidebar-nav'
 
-import { ARTIFACTS_ROUTE, CAPABILITIES_ROUTE, CRON_ROUTE, MESSAGING_ROUTE } from '../../routes'
-import type { AppView } from '../../routes'
+import {
+  ARTIFACTS_ROUTE,
+  CAPABILITIES_ROUTE,
+  CRON_ROUTE,
+  KNOWLEDGE_ROUTE,
+  MESSAGING_ROUTE,
+  OFFICE_ROUTE
+} from '../../routes'
 import type { SidebarNavItem } from '../../types'
 
 import { INBOX_NAV_ITEM, InboxNavBadge, inboxNavShown } from './inbox-nav-badge'
@@ -28,6 +34,15 @@ export const SIDEBAR_NAV: SidebarNavItem[] = [
     icon: props => <Codicon name="symbol-misc" {...props} />,
     route: CAPABILITIES_ROUTE,
     keybindActionId: 'nav.capabilities'
+  },
+  // FORK: the knowledge base is this product's own surface, so its row sits at
+  // base tier and stays visible in Simple mode.
+  {
+    id: 'knowledge',
+    label: '',
+    icon: props => <Codicon name="book" {...props} />,
+    route: KNOWLEDGE_ROUTE,
+    keybindActionId: 'nav.knowledge'
   },
   {
     id: 'messaging',
@@ -54,25 +69,16 @@ export const SIDEBAR_NAV: SidebarNavItem[] = [
     route: CRON_ROUTE,
     keybindActionId: 'nav.cron',
     tier: 'advanced'
+  },
+  // FORK: Office preview (OnlyOffice) — base-tier row, so it stays visible in Simple mode.
+  {
+    id: 'office',
+    label: '',
+    icon: props => <Codicon name="organization" {...props} />,
+    route: OFFICE_ROUTE,
+    keybindActionId: 'nav.office'
   }
 ]
-
-// Built-in rows light up on their own view; contributed rows at their own route.
-const NAV_VIEWS: Partial<Record<string, AppView>> = {
-  artifacts: 'artifacts',
-  capabilities: 'capabilities',
-  cron: 'cron',
-  inbox: 'inbox',
-  messaging: 'messaging'
-}
-
-export function navItemActive(item: SidebarNavItem, currentView: AppView, pathname: string): boolean {
-  if (currentView === 'extension') {
-    return Boolean(item.route) && pathname === item.route
-  }
-
-  return NAV_VIEWS[item.id] === currentView
-}
 
 /** The rows the sidebar shows: built-in + contributed, for this mode, under the user's nav prefs. */
 export function useSidebarNavItems(

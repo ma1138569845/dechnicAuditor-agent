@@ -24,7 +24,7 @@ from tools.energy_audit.chart_utils import setup_chart_font, chart_text
 # 格式常量
 # ============================================================
 
-from .format_spec import FormatSpec, FMT  # noqa: F401（兼容导入；权威定义在 format_spec.py）
+from .format_spec import FormatSpec, FMT  # 兼容导入；权威定义在 format_spec.py
 
 CHAPTER_STRUCTURES = {
     "公共机构": [
@@ -109,7 +109,7 @@ class WordReportBuilder:
     def __init__(self, audit_type: str):
         self.audit_type = audit_type
         self.chapters = CHAPTER_STRUCTURES.get(audit_type, CHAPTER_STRUCTURES["公共机构"])
-        self.report_data: Dict = {}
+        self.report_data: dict = {}
         self.doc = None
         from docx import Document
         from docx.shared import Pt, Cm, Inches, RGBColor
@@ -122,7 +122,7 @@ class WordReportBuilder:
         self.RGBColor = RGBColor
         self.qn = qn
 
-    def set_data(self, data: Dict):
+    def set_data(self, data: dict):
         """设置报告数据"""
         self.report_data = data
 
@@ -286,7 +286,7 @@ class WordReportBuilder:
 
         # 解析 symbol 中的下划线：E_jrcn——  → E(italic) + subscript jrcn + ——description
         import re
-        parts = re.split(r'(——)', symbol, 1)
+        parts = re.split(r'(——)', symbol, maxsplit=1)
         var_part = parts[0]  # e.g. "E_jrcn" or "M"
         sep = parts[1] if len(parts) > 1 else ''
 
@@ -361,7 +361,7 @@ class WordReportBuilder:
         self._set_font(run, FMT.h3_font, FMT.body_font_en, FMT.h3_size, bold=FMT.h3_bold)
         self._set_outline_level(para, 2)
 
-    def _add_table(self, headers: List[str], rows: List[List[str]], title: str = None):
+    def _add_table(self, headers: list[str], rows: list[list[str]], title: str | None = None):
         """添加表格：标题12pt 宋体 加粗 居中，内容12pt 宋体 居中，行高 1.01cm，上下居中"""
         if title:
             para = self.doc.add_paragraph()
@@ -694,7 +694,11 @@ class WordReportBuilder:
                         transportation_petrol_kg=float(d.get("petrol_kg", 0) or 0),
                         transportation_diesel_kg=float(d.get("diesel_kg", 0) or 0),
                         building_area=float(chart_data.get("building_area", 0) or 0),
-                        people_count=float(chart_data.get("people_count", 0) or 0),
+                        people_count=float(
+                            d.get("people_count")
+                            or chart_data.get("people_count", 0)
+                            or 0
+                        ),
                     ))
                 energy_types = chart_data.get("energy_types") or ["electricity_kwh", "water_m3", "natural_gas_m3"]
                 if chart_type == "trend":
@@ -1011,10 +1015,10 @@ class ReportGenerator:
 
     def __init__(self, audit_type: str):
         self.audit_type = audit_type
-        self.report_data: Dict = {}
+        self.report_data: dict = {}
         self.word_builder = WordReportBuilder(audit_type)
 
-    def set_report_data(self, data: Dict):
+    def set_report_data(self, data: dict):
         self.report_data = data
         self.word_builder.set_data(data)
 
@@ -1045,7 +1049,7 @@ class ReportGenerator:
         except Exception:
             return ''
 
-    def load_from_project(self, project) -> Dict:
+    def load_from_project(self, project) -> dict:
         """从 AuditProject 自动构建 report_data（字段溯源: project_data → 用户 → 默认）"""
         from tools.energy_audit.project_data import (
             AuditProject,
@@ -1058,12 +1062,12 @@ class ReportGenerator:
 
         # ---- 照片按分类路由（对齐 photo_manager.PHOTO_REQUIREMENTS）----
         # 未分类照片（category=''）兜底进第2章；分类照片按章节/系统分发。
-        img_by_cat: Dict[str, List] = {}
+        img_by_cat: dict[str, list] = {}
         for _img in project.images:
             _cat = normalize_photo_category(getattr(_img, 'category', ''))
             img_by_cat.setdefault(_cat, []).append(_img)
 
-        def _chapter_imgs(*cats: str, prefix: str = '图2') -> List[Dict]:
+        def _chapter_imgs(*cats: str, prefix: str = '图2') -> list[dict]:
             """取指定分类的照片 → [{path, caption}]；caption 未填时按章节自动编号"""
             items = []
             for c in cats:
@@ -1172,7 +1176,7 @@ class ReportGenerator:
             'chapter3': chapter3,
             'chapter4': {
                 'images': _chapter_imgs('计量器具', prefix='图4'),
-                'section_4_1': f"计量体系按GB/T29149-2012划分为三级计量。⚠️ 请说明具体计量分级和监测系统建设情况。" if not project.metering.has_monitoring_system else f"计量体系按GB/T29149-2012划分为三级计量。",
+                'section_4_1': "计量体系按GB/T29149-2012划分为三级计量。⚠️ 请说明具体计量分级和监测系统建设情况。" if not project.metering.has_monitoring_system else "计量体系按GB/T29149-2012划分为三级计量。",
                 'section_4_2': f"电表{project.metering.electric_meters}块、水表{project.metering.water_meters}块。⚠️ 请确认具体数量和型号。" if not project.metering.electric_meters else f"电表{project.metering.electric_meters}块、水表{project.metering.water_meters}块、气表{project.metering.gas_meters}块。",
                 # 2026-10-13 收口：4.3=统计成效及问题（原 4.3 统计情况 + 4.4 成效及问题合并）
                 'section_4_3': '⚠️ 请提供统计工作的成效和存在的问题（数据采集方式与统计制度说明'
@@ -1193,6 +1197,7 @@ class ReportGenerator:
             for ey in project.energy_yearly:
                 energy_data_list.append({
                     'year': ey.year,
+                    'people_count': getattr(ey, 'people_count', 0),
                     'electricity_kwh': ey.electricity_kwh,
                     'water_m3': ey.water_m3,
                     'natural_gas_m3': ey.natural_gas_m3,
@@ -1215,6 +1220,10 @@ class ReportGenerator:
                 'unit_name': b.unit_short or b.unit_name,
                 'building_area': b.building_area,
                 'people_count': b.people_count,
+                'people_by_year': {
+                    str(ey.year): getattr(ey, 'people_count', 0) or b.people_count
+                    for ey in project.energy_yearly
+                },
                 'beds_count': b.beds_count,
                 'institution_type': institution_type,
             }
@@ -1439,7 +1448,7 @@ def _generate_monthly_bar_chart(energy_data_list, et_key, monthly_attr, label, u
 
         for i, (year_label, values) in enumerate(years_data):
             offset = (i - (n_years - 1) / 2) * bar_width
-            bars = ax.bar([j + offset for j in x], values, bar_width,
+            ax.bar([j + offset for j in x], values, bar_width,
                           label=f'{year_label}年', color=colors[i % 3], edgecolor='white')
 
         ax.set_xticks(x)
@@ -1498,7 +1507,7 @@ def _generate_cost_pie_chart(year: int, labels: list, values: list, output_dir='
                            if x not in _used), '#A5A5A5')
             _used.add(_c)
             colors.append(_c)
-        wedges, texts, autotexts = ax.pie(
+        _wedges, _texts, _autotexts = ax.pie(
             vals, labels=lbls, autopct='%1.1f%%',
             colors=colors, startangle=90,
             textprops={'fontsize': 9}

@@ -105,7 +105,7 @@ OTHER_EQUIPMENT_GENERIC_NAMES = frozenset({
 })
 
 
-def _clean_equipment_text(record: Dict[str, Any], field_name: str) -> str:
+def _clean_equipment_text(record: dict[str, Any], field_name: str) -> str:
     return str(record.get(field_name) or '').strip()
 
 
@@ -113,7 +113,7 @@ def _is_other_equipment_generic(value: str) -> bool:
     return re.sub(r'\s+', '', value) in OTHER_EQUIPMENT_GENERIC_NAMES
 
 
-def equipment_display_name(record: Dict[str, Any], category: str = '') -> str:
+def equipment_display_name(record: dict[str, Any], category: str = '') -> str:
     """返回设备在报告中的真实名称。
 
     平台不同设备表保存真实名称的字段不同：冷热源、末端、照明、特殊设备
@@ -145,24 +145,24 @@ def equipment_display_name(record: Dict[str, Any], category: str = '') -> str:
 
 
 def extract_equipment_image_fields(
-    record: Dict[str, Any],
+    record: dict[str, Any],
     category: str = '',
-) -> Tuple[List[Any], List[Dict[str, Any]]]:
+) -> tuple[list[Any], list[dict[str, Any]]]:
     """从设备原始记录提取图片 field 语义与扁平 file-id 列表。
 
     返回 ``(img_ids, img_fields)``。``img_fields`` 保持数据库字段顺序：
     ``[{"field": "motor_img", "label": "电机铭牌图片", "ids": [101]}]``。
     ``img_ids`` 继续作为旧链路兼容键。
     """
-    img_ids: List[Any] = []
-    img_fields: List[Dict[str, Any]] = []
+    img_ids: list[Any] = []
+    img_fields: list[dict[str, Any]] = []
     for field_name, raw_value in record.items():
         if not field_name.endswith('_img') or raw_value in (None, ''):
             continue
         raw_text = str(raw_value).strip()
         if not raw_text:
             continue
-        ids: List[Any] = []
+        ids: list[Any] = []
         for raw_id in re.split(r'[,，;；\s]+', raw_text.strip('[]')):
             raw_id = raw_id.strip().strip('"\'')
             if not raw_id:
@@ -213,7 +213,7 @@ HOSPITAL_LEVEL_ALIASES = {
 }
 
 
-def _equipment_evidence_text(record: Dict[str, Any]) -> Tuple[str, str]:
+def _equipment_evidence_text(record: dict[str, Any]) -> tuple[str, str]:
     text = ' '.join(str(record.get(key) or '') for key in (
         'name',
         'device_name',
@@ -226,7 +226,7 @@ def _equipment_evidence_text(record: Dict[str, Any]) -> Tuple[str, str]:
     return text, text.lower()
 
 
-def is_information_room_equipment(record: Dict[str, Any]) -> bool:
+def is_information_room_equipment(record: dict[str, Any]) -> bool:
     """只按明确的信息中心证据分类，普通“机房”不构成证据。"""
     text, lowered = _equipment_evidence_text(record or {})
     return (
@@ -236,7 +236,7 @@ def is_information_room_equipment(record: Dict[str, Any]) -> bool:
     )
 
 
-def is_medical_equipment_record(record: Dict[str, Any]) -> bool:
+def is_medical_equipment_record(record: dict[str, Any]) -> bool:
     text, lowered = _equipment_evidence_text(record or {})
     return (
         any(keyword in text for keyword in MEDICAL_EQUIPMENT_KEYWORDS)
@@ -307,11 +307,11 @@ def normalize_hospital_level(value: str) -> str:
     return ''
 
 
-def equipment_photo_slots(equipment: Dict[str, Any]) -> List[Dict[str, Any]]:
+def equipment_photo_slots(equipment: dict[str, Any]) -> list[dict[str, Any]]:
     """把一个设备的每个非空附件 ID 展开成独立图片槽位。"""
     record = dict(equipment or {})
 
-    def _file_ids(value: Any) -> List[str]:
+    def _file_ids(value: Any) -> list[str]:
         if isinstance(value, (list, tuple, set)):
             return [
                 str(item).strip()
@@ -327,7 +327,7 @@ def equipment_photo_slots(equipment: Dict[str, Any]) -> List[Dict[str, Any]]:
             if item.strip()
         ]
 
-    fields: List[Dict[str, Any]] = []
+    fields: list[dict[str, Any]] = []
     for raw_field in record.get('img_fields') or []:
         if not isinstance(raw_field, dict):
             continue
@@ -378,7 +378,7 @@ def equipment_photo_slots(equipment: Dict[str, Any]) -> List[Dict[str, Any]]:
         or ''
     ).strip()
     source_ref = str(record.get('image_source_ref') or 'equipment[]').strip()
-    slots: List[Dict[str, Any]] = []
+    slots: list[dict[str, Any]] = []
     seen = set()
     for field in fields:
         caption_label = (
@@ -516,14 +516,14 @@ WATER_AUX_PHOTO_LABELS = {
 }
 
 
-def chapter6_water_aux_photo_items(water_aux: Dict[str, Any]) -> List[Dict[str, Any]]:
+def chapter6_water_aux_photo_items(water_aux: dict[str, Any]) -> list[dict[str, Any]]:
     """把 6.2 附属用水照片转成统一的第6章照片绑定项。"""
-    def _photo_ids(raw_value: Any) -> List[Any]:
+    def _photo_ids(raw_value: Any) -> list[Any]:
         if isinstance(raw_value, (list, tuple, set)):
             raw_text = ' '.join(str(item or '') for item in raw_value)
         else:
             raw_text = str(raw_value or '')
-        ids: List[Any] = []
+        ids: list[Any] = []
         for raw_id in re.split(r'[,，;；\s]+', raw_text.strip('[]')):
             raw_id = raw_id.strip().strip('"\'')
             if not raw_id:
@@ -534,12 +534,12 @@ def chapter6_water_aux_photo_items(water_aux: Dict[str, Any]) -> List[Dict[str, 
                 ids.append(raw_id)
         return ids
 
-    items: List[Dict[str, Any]] = []
+    items: list[dict[str, Any]] = []
     for group, base_label in WATER_AUX_PHOTO_LABELS.items():
         for record in (water_aux or {}).get(group, []) or []:
             if not isinstance(record, dict):
                 continue
-            img_fields: List[Dict[str, Any]] = []
+            img_fields: list[dict[str, Any]] = []
             for raw_field in record.get('img_fields') or []:
                 if not isinstance(raw_field, dict):
                     continue
@@ -587,14 +587,14 @@ def _number_or_none(value: Any) -> Optional[float]:
         return None
 
 
-def special_power_summary(record: Dict[str, Any]) -> Dict[str, Any]:
+def special_power_summary(record: dict[str, Any]) -> dict[str, Any]:
     """汇总特殊设备四类功率明细，只在单位明确时换算为 kW。
 
     平台历史数据同时存在 W 与 kW 两种输入尺度，且部分行没有 ``power_unit``。
     为避免把 500 W 猜成 500 kW，缺少明确单位时保留原始明细，但
     ``total_power_kw`` 必须为 ``None``。
     """
-    components: List[Dict[str, Any]] = []
+    components: list[dict[str, Any]] = []
     for key, label in (
         ('server', '服务器'),
         ('network', '网络设备'),
@@ -646,7 +646,7 @@ def _chapter6_route(
     photo_category: str,
     photo_section_key: Optional[str] = None,
     routing_reason: str = '',
-) -> Dict[str, str]:
+) -> dict[str, str]:
     photo_key = photo_section_key or section_key
     return {
         'photo_category': photo_category,
@@ -659,13 +659,13 @@ def _chapter6_route(
 
 
 def chapter6_route_for_equipment(
-    equipment: Dict[str, Any],
+    equipment: dict[str, Any],
     unit_func: str = '',
     children_func: str = '',
     institution_category: str = '',
     unit_name: str = '',
     unit_type: str = '',
-) -> Dict[str, str]:
+) -> dict[str, str]:
     """设备记录 → 第6章设备事实小节与照片目标小节的唯一路由。"""
     record = dict(equipment or {})
     category = str(record.get('category') or '').strip()
@@ -915,7 +915,8 @@ class ProjectBase:
     people_count: int = 0              # 用能人数/职工数
     beds_count: int = 0                # 床位数（医院用）
     # 用能人数口径分项（2026-09-22 新增）：平台把口径要素拆在 ts_institution_scene，
-    # 医疗机构用能人数 = 在岗员工 + 编外人员 + 门诊人数 + 床位数（见 pg_collector._pg_people_count）。
+    # 用能人数 = 在岗员工 + 编外人员；医疗机构再加门诊人数 + 床位数
+    # （见 pg_collector._pg_people_count）。
     # 四个分项落盘是为了让 people_count 的来源可审计（不再出现"值 820 却标 PG"这种错标）。
     work_staff: int = 0                 # 在岗员工数量 — scene.work_staff
     logistics_staff: int = 0            # 编外人员数量 — scene.logistics_staff
@@ -1080,16 +1081,16 @@ class EnergyYearly:
     petrol_cost_wan: float = 0
     diesel_cost_wan: float = 0
     # 月度明细（可选，用于生成逐月折线图）
-    monthly_electricity_kwh: Optional[List[float]] = None
-    monthly_water_m3: Optional[List[float]] = None
-    monthly_natural_gas_m3: Optional[List[float]] = None
+    monthly_electricity_kwh: Optional[list[float]] = None
+    monthly_water_m3: Optional[list[float]] = None
+    monthly_natural_gas_m3: Optional[list[float]] = None
     # 逐月费用（元，dt=2 费用类记录的 period 明细；2026-09-28 接入，供附录2「7 列表」）
     # 此前只取费用年度值（*_cost_wan），附录2 因此写不出"逐月水费/电费/单价"，
     # 三个项目退化出三种不同格式；单价由 费用÷用量 现算，不单独建字段。
-    monthly_electricity_cost: Optional[List[float]] = None
-    monthly_water_cost: Optional[List[float]] = None
-    monthly_natural_gas_cost: Optional[List[float]] = None
-    monthly_heating_cost: Optional[List[float]] = None
+    monthly_electricity_cost: Optional[list[float]] = None
+    monthly_water_cost: Optional[list[float]] = None
+    monthly_natural_gas_cost: Optional[list[float]] = None
+    monthly_heating_cost: Optional[list[float]] = None
     # 整栋建筑合署办公总量（合署场景下追溯用，非合署时为 0）
     building_electricity_kwh: float = 0
     building_water_m3: float = 0
@@ -1098,11 +1099,14 @@ class EnergyYearly:
     building_petrol_kg: float = 0
     building_diesel_kg: float = 0
     # 当年各类能源折标煤系数（kgce/kWh、kgce/t、kgce/m³ 等），key 为能源类型
-    coefficients: Dict[str, float] = field(default_factory=dict)
+    coefficients: dict[str, float] = field(default_factory=dict)
     # 各能源类型折标煤系数来源，例如 'PG' / 'Config' / 'Excel' / 'default'
-    coefficient_sources: Dict[str, str] = field(default_factory=dict)
+    coefficient_sources: dict[str, str] = field(default_factory=dict)
     # 平台登记的当年异常（2026-10-13 接入；期间为年份或月份，见 EnergyAnomaly）
-    anomalies: List[EnergyAnomaly] = field(default_factory=list)
+    anomalies: list[EnergyAnomaly] = field(default_factory=list)
+    # 当年用能人数：取自 ts_institution_scene 同年度记录；旧项目为 0 时，
+    # 计算侧回退 base.people_count（不能再把最新年人数写回所有年度）。
+    people_count: int = 0
 
 
 @dataclass
@@ -1123,11 +1127,11 @@ class Equipment:
     spec: str = ""                     # 规格/功率
     quantity: int = 0                  # 数量
     # 旧链路兼容的扁平附件 ID；新链路须与 img_fields 同时保存。
-    img_ids: List[str] = field(default_factory=list)
+    img_ids: list[str] = field(default_factory=list)
     # 图片上传字段语义：保留 system_img / motor_img / pump_img 等来源字段，
     # 供第6章按“设备名+字段名”生成不串义的图注。旧 data.json 无此键时，
     # 下游自动退回 img_ids 兼容路径。
-    img_fields: List[Dict[str, Any]] = field(default_factory=list)
+    img_fields: list[dict[str, Any]] = field(default_factory=list)
     energy_rating: str = ""            # 能效等级
     usage_years: str = ""              # 使用年限
     location: str = ""                 # 所在位置
@@ -1175,7 +1179,7 @@ class Equipment:
     load_rate: str = ""
     remaining_capacity: Any = None
     substation_remark: str = ""
-    attachments: List[Dict[str, Any]] = field(default_factory=list)
+    attachments: list[dict[str, Any]] = field(default_factory=list)
     # 第6章统一路由与特殊设备功率明细（2026-10-23 接入）：
     #   total_power_kw 仅在平台明确给出 power_unit 时可计算；
     #   power_components 保留四类设备数量与单机功率，供正文和审计追溯。
@@ -1189,7 +1193,7 @@ class Equipment:
     air_num: Optional[float] = None
     air_power: Optional[float] = None
     power_unit: str = ""
-    power_components: List[Dict[str, Any]] = field(default_factory=list)
+    power_components: list[dict[str, Any]] = field(default_factory=list)
     total_power_kw: Optional[float] = None
     routing_power_error: str = ""
     equipment_section_key: str = ""
@@ -1216,7 +1220,7 @@ class MeteringInfo:
     water_kitchen_metering: Optional[bool] = None
     # 电表分项计量按年份留档：{year: {meter_count, sub_metering, scenario}}
     # 审计期最后一年与最新年份可能不同，写作端按审计期取，禁静默二选一。
-    electric_metering_by_year: Dict[str, Any] = field(default_factory=dict)
+    electric_metering_by_year: dict[str, Any] = field(default_factory=dict)
     independent_light_socket: bool = False   # 照明和插座用电独立计量
     independent_power: bool = False          # 动力用电独立计量
     independent_aircon: bool = False         # 空调用电独立计量
@@ -1268,7 +1272,7 @@ class SharedOfficeUnit:
 
 SHARED_OFFICE_METERED = "有合署办公且实现了合办公单位独立计量"
 SHARED_OFFICE_UNMETERED = "有合署办公，但未实现各办公单位独立计量"
-_SHARED_OFFICE_YES = {"有", "是", "1", 1, True}
+_SHARED_OFFICE_YES = {"有", "是", "1", 1}
 
 
 def _shared_office_unit_metered(val) -> bool:
@@ -1302,6 +1306,18 @@ class ManagementInfo:
     management_policy: str = ""        # 管理方针
     management_goals: str = ""         # 管理目标
     honors: str = ""                   # 已获节能荣誉
+    # ---- 管理制度附件处理事实（第3章写作闸门）----
+    # 附件存在性、下载/OCR/文字提取状态必须随项目落盘。旧流程只打印日志，
+    # 导致作者看不到“文件已上传但处理失败”，进而把缺失状态误写成“未见制度”。
+    source_energy_saving_year: int = 0
+    source_management_flag: Optional[int] = None
+    source_management_files: str = ""
+    source_attachment_names: list[str] = field(default_factory=list)
+    attachment_processing_status: str = ""
+    attachment_diagnostics: list[dict] = field(default_factory=list)
+    management_document_excerpt: str = ""
+    management_document_chars: int = 0
+    management_document_ocr_used: bool = False
 
 
 @dataclass
@@ -1315,11 +1331,11 @@ class EnergySaving:
     energy_management: Optional[int] = None  # 能源管理制度 (1:有, 0:无, None:未填写)
     energy_pain_points: str = ""        # 目前能源利用痛点
     management_files: str = ""          # 能源管理制度文件ID，多个以逗号分隔
-    management_file_images: List[str] = field(default_factory=list)  # 管理制度附件解析下载后的图片本地路径
+    management_file_images: list[str] = field(default_factory=list)  # 管理制度附件解析下载后的图片本地路径
     has_awards: int = 0                 # 节能相关奖项 (1:有, 0:无)
     award_name: str = ""                # 节能奖项名称
     award_certificate: str = ""         # 节能奖项证明文件ID
-    award_certificate_images: List[str] = field(default_factory=list)  # 奖项证明附件解析下载后的图片本地路径
+    award_certificate_images: list[str] = field(default_factory=list)  # 奖项证明附件解析下载后的图片本地路径
     other_measures: str = ""            # 其他节能改造措施
     third_party_system: str = ""        # 第三方托管能源系统
     charging_pile: int = 0              # 充电桩 (1:有, 0:无)
@@ -1339,7 +1355,7 @@ class IndoorEnv:
     """室内环境检测"""
     test_date: str = ""
     test_conditions: str = ""
-    rooms: List[dict] = field(default_factory=list)  # [{room, temp, humidity, co2, illumination, voc, pm25, remark}]
+    rooms: list[dict] = field(default_factory=list)  # [{room, temp, humidity, co2, illumination, voc, pm25, remark}]
 
 
 @dataclass
@@ -1390,13 +1406,13 @@ class ImageItem:
         self.category = normalize_photo_category(self.category)
 
 
-def _image_field(image: Union[ImageItem, dict], name: str, default: Any = None) -> Any:
+def _image_field(image: ImageItem | dict, name: str, default: Any = None) -> Any:
     if isinstance(image, dict):
         return image.get(name, default)
     return getattr(image, name, default)
 
 
-def image_identity(image: Union[ImageItem, dict]) -> str:
+def image_identity(image: ImageItem | dict) -> str:
     """返回照片的稳定物理身份：附件 ID 优先，其次规范化绝对路径。"""
     file_id = _image_field(image, 'file_id')
     if file_id not in (None, ''):
@@ -1405,7 +1421,7 @@ def image_identity(image: Union[ImageItem, dict]) -> str:
     return f"path:{Path(path).resolve()}"
 
 
-def image_sha256(image: Union[ImageItem, dict]) -> str:
+def image_sha256(image: ImageItem | dict) -> str:
     """计算照片文件内容的 SHA-256；文件不可读时返回空字符串。"""
     digest = str(_image_field(image, 'sha256', '') or '').strip()
     if digest:
@@ -1423,14 +1439,14 @@ def image_sha256(image: Union[ImageItem, dict]) -> str:
     return hasher.hexdigest()
 
 
-def dedupe_image_items(images: List[ImageItem]) -> List[ImageItem]:
+def dedupe_image_items(images: list[ImageItem]) -> list[ImageItem]:
     """按物理身份去重，保留首条语义并补齐内容哈希。
 
     实测岚山区人民医院 219 条附件登记只对应 41 个物理路径。重复登记
     必须合并，但设备侧 ``img_ids`` 等数据库绑定保持原样，由后续目录层
     聚合到唯一候选上。
     """
-    deduped: List[ImageItem] = []
+    deduped: list[ImageItem] = []
     seen = set()
     for image in images:
         identity = image_identity(image)
@@ -1453,38 +1469,41 @@ class AuditProject:
     created_at: str = ""               # 创建时间
     updated_at: str = ""               # 最后更新时间
     base: ProjectBase = field(default_factory=ProjectBase)
-    buildings: List[BuildingInfo] = field(default_factory=list)
-    energy_yearly: List[EnergyYearly] = field(default_factory=list)
-    energy_monthly: List[EnergyMonthly] = field(default_factory=list)
-    equipment: List[Equipment] = field(default_factory=list)
+    buildings: list[BuildingInfo] = field(default_factory=list)
+    energy_yearly: list[EnergyYearly] = field(default_factory=list)
+    energy_monthly: list[EnergyMonthly] = field(default_factory=list)
+    equipment: list[Equipment] = field(default_factory=list)
     metering: MeteringInfo = field(default_factory=MeteringInfo)
-    energy_meter: List[dict] = field(default_factory=list)  # 表具计量信息（ts_institution_energy_meter 原始记录，按 data_type/statistical_year 版本归一后）
+    energy_meter: list[dict] = field(default_factory=list)  # 表具计量信息（ts_institution_energy_meter 原始记录，按 data_type/statistical_year 版本归一后）
     # 能源流向树（图5.1）：ts_energy_flow + ts_energy_flow_level 按客户拼成的嵌套树
     # [{'name':'电能','energy_code':'45','children':[{'name':'空调用电','children':[...]}]}, ...]
     # 2026-09-24 接入：图5.1 由"能源类型+设备类别推断"改为"库登记树优先"，缺失才降级。
-    energy_flow_trees: List[dict] = field(default_factory=list)
+    energy_flow_trees: list[dict] = field(default_factory=list)
     # 光伏/太阳能利用（第7章 7.1 C 类「可再生能源利用率低」的唯一依据）：
     # ts_institution_solar 按客户版本归一后的一行；字段含 has_solar_utilization /
     # pv_capacity / annual_generation / accept_pv_install / can_install_pv_carport /
     # roof_utilization_form。**表内有测试数据**，落盘前过 pg_collector 的测试数据闸，
     # 测试行不落（改记 missing），避免把"测试"写进报告结论。
-    solar: Dict[str, Any] = field(default_factory=dict)
+    solar: dict[str, Any] = field(default_factory=dict)
     # 附属用水登记（第5章 5.2.2 段1「用水构成句」的唯一依据）：
     #   {'greening': [{'irrigation_type','irrigation_source','year_water','desc'}],
     #    'other':    [{'water_system', ...}],
     #    'road':     [{'water_type', 'flush_cycle', ...}]}
     # 2026-10-15 接入：源头 ts_institution_water_greening / _other / _road，
     # 落盘前过"占位行/测试行"闸（见 pg_collector._water_field_ok）；三表无有效记录时为空 dict。
-    water_aux: Dict[str, Any] = field(default_factory=dict)
-    shared_offices: List[SharedOfficeUnit] = field(default_factory=list)  # 合署办公明细
+    water_aux: dict[str, Any] = field(default_factory=dict)
+    shared_offices: list[SharedOfficeUnit] = field(default_factory=list)  # 合署办公明细
     management: ManagementInfo = field(default_factory=ManagementInfo)
-    energy_saving: List[EnergySaving] = field(default_factory=list)  # 节能管理信息（ts_institution_energy_saving）
-    audit_team: List[TeamMember] = field(default_factory=list)      # 审计组人员（ts_project_audit_user）
-    cooperation: List[CoopMember] = field(default_factory=list)     # 配合人员（ts_project_audited_user）
+    energy_saving: list[EnergySaving] = field(default_factory=list)  # 节能管理信息（ts_institution_energy_saving）
+    audit_team: list[TeamMember] = field(default_factory=list)      # 审计组人员（ts_project_audit_user）
+    cooperation: list[CoopMember] = field(default_factory=list)     # 配合人员（ts_project_audited_user）
     indoor_env: IndoorEnv = field(default_factory=IndoorEnv)
-    images: List[ImageItem] = field(default_factory=list)  # 照片列表（带分类）
-    data_sources: Dict[str, str] = field(default_factory=dict)  # 字段→来源追溯
-    indicators: Dict[str, Any] = field(default_factory=dict)   # 预计算能源审计指标
+    images: list[ImageItem] = field(default_factory=list)  # 照片列表（带分类）
+    # 浙江公共建筑（DB33/T 760）：客房床位数、年出租床位数、床位出租率。
+    # 供第5.3节指标计算与 caliber 侧引用；空 dict 表示平台未登记。
+    public_building: dict[str, Any] = field(default_factory=dict)
+    data_sources: dict[str, str] = field(default_factory=dict)  # 字段→来源追溯
+    indicators: dict[str, Any] = field(default_factory=dict)   # 预计算能源审计指标
     _version: str = "1.3.0"            # 数据格式版本（images 升级为带分类的 ImageItem）
 
 
@@ -1492,7 +1511,7 @@ class AuditProject:
 # 数据来源解析辅助函数
 # ============================================================
 
-def resolve_with_source(field_name: str, *candidates) -> Tuple[Any, str]:
+def resolve_with_source(field_name: str, *candidates) -> tuple[Any, str]:
     """按优先级解析字段值并记录数据来源。
 
     candidates: [(source_name, value_or_dict), ...]
@@ -1520,8 +1539,8 @@ class SourceResolver:
     """辅助按优先级解析字段并统一记录数据来源。"""
 
     def __init__(self):
-        self.values: Dict[str, Any] = {}
-        self.sources: Dict[str, str] = {}
+        self.values: dict[str, Any] = {}
+        self.sources: dict[str, str] = {}
 
     def resolve(self, field_name: str, *candidates) -> Any:
         value, source = resolve_with_source(field_name, *candidates)
@@ -1550,7 +1569,7 @@ def is_valid_coefficient(value) -> bool:
         return False
 
 
-def total_building_area(buildings: List[dict]) -> float:
+def total_building_area(buildings: list[dict]) -> float:
     """各建筑面积合计（m²），None / 缺字段按 0 计。
 
     采集（pg_collector）与质检（data_collection_cli）多处需要"建筑合计面积"，
@@ -1594,9 +1613,13 @@ def _dict_to_dataclass(data: dict, cls: type) -> Any:
     if cls is dict:
         return data
 
-    # 处理 List[SomeDataclass] / List[dict]
+    # 普通 dict、Any、Tuple 等非 dataclass 类型原值透传，避免按类对象继续展开。
     origin = getattr(cls, '__origin__', None)
-    if origin is list or origin is List:
+    if origin is dict or cls is Any or origin is tuple or origin is tuple:
+        return data
+
+    # 处理 List[SomeDataclass] / List[dict]
+    if origin is list or origin is list:
         item_cls = cls.__args__[0]
         # List[dict]：原 dict 元素直接透传（勿按 dataclass 递归）
         if item_cls is dict:
@@ -1630,9 +1653,7 @@ def _dict_to_dataclass(data: dict, cls: type) -> Any:
                 if len(non_none) == 1:
                     ft = non_none[0]
             # 是 dataclass 或容器则递归
-            if hasattr(ft, '__dataclass_fields__'):
-                kwargs[k] = _dict_to_dataclass(v, ft)
-            elif getattr(ft, '__origin__', None) in (list, List):
+            if hasattr(ft, '__dataclass_fields__') or getattr(ft, '__origin__', None) in (list, list):
                 kwargs[k] = _dict_to_dataclass(v, ft)
             else:
                 kwargs[k] = v
@@ -1653,7 +1674,7 @@ def load_project(unit_name: str) -> Optional[AuditProject]:
     return _dict_to_dataclass(raw, AuditProject)
 
 
-def list_projects() -> List[dict]:
+def list_projects() -> list[dict]:
     """列出所有已保存的项目"""
     if not _PROJECTS_ROOT.exists():
         return []

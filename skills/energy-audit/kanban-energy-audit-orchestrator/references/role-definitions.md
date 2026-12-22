@@ -30,7 +30,7 @@ DataCollection → DataVA      → Caliber        → author
 **任务 Body 要素:**
 - config.json 路径
 - 输出目录
-- 缺失字段处理方式（标注【待补充】vs 跳过）
+- 缺失字段处理方式（标注【待补充数据】并登记 `missing_items.json` vs 跳过）
 
 ## 2. 数据验证 Agent (DataVA)
 

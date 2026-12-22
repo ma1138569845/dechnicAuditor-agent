@@ -18,6 +18,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from lxml import etree
+
 from .common import (
     SEV_P0,
     SEV_P1,
@@ -37,7 +39,7 @@ from .common import (
 
 MODE = "REPORT_REVIEW"
 
-EXPECTED_CHAPTERS: Tuple[int, ...] = tuple(range(1, 9))
+EXPECTED_CHAPTERS: tuple[int, ...] = tuple(range(1, 9))
 MIN_PROVINCE_RULES = 3
 MIN_CHAPTER6_H3 = 3
 MIN_TABLES = 5
@@ -45,6 +47,10 @@ AREA_TOLERANCE_PCT = 1.0
 ENERGY_TOLERANCE_PCT = 1.0
 FORMAT_SAMPLE_LIMIT = 3
 BODY_MIN_CHARS = 24  # 短于此长度的段落视为表题/图注，不参与正文格式判定
+PLATFORM_LANGUAGE_BAD = (
+    "平台未登记", "待平台补录", "平台登记", "未登记", "系统数据",
+)
+W_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
 # 合规占位登记表（可选）：<项目>/missing_items.json
 # 结构：{"items":[{"field":"beds_count","label":"床位数","location":"5.3.4","reason":"…"}]}
@@ -78,7 +84,7 @@ KIND_LABELS = {
 }
 
 
-def is_appendix2_table(blocks: Sequence["Block"], index: int) -> bool:
+def is_appendix2_table(blocks: Sequence[Block], index: int) -> bool:
     """判断表格是否位于附录2；该附录的宽表按装配规则使用 0.8cm 行高。"""
     appendix_number = 0
     for block in blocks[:index]:
@@ -89,13 +95,14 @@ def is_appendix2_table(blocks: Sequence["Block"], index: int) -> bool:
             appendix_number = int(match.group(1))
     return appendix_number == 2
 
-REQUIRED_TABLES: Tuple[str, ...] = (
+REQUIRED_TABLES: tuple[str, ...] = (
     "能源审计机构信息表",
     "能源审计组人员名单",
     "能源审计配合人员名单",
 )
 
-PLACEHOLDERS: Tuple[Tuple[str, str], ...] = (
+PLACEHOLDERS: tuple[tuple[str, str], ...] = (
+    ("【待补充数据】", "待补充数据占位符"),
     ("【待补充】", "待补充占位符"),
     ("【XX", "XX 占位符"),
     ("YYYY年M月", "日期占位符"),
@@ -222,7 +229,7 @@ def _chapter_number(text: str) -> int:
     return int(token) if token.isdigit() else _CN_DIGITS.get(token, 0)
 
 
-def parse_blocks(document: Any) -> List[Block]:
+def parse_blocks(document: Any) -> list[Block]:
     """按文档顺序遍历段落与表格，并标注所属章节。"""
     from docx.oxml.ns import qn
     from docx.table import Table
@@ -232,7 +239,7 @@ def parse_blocks(document: Any) -> List[Block]:
     paragraph_map = {p._element: p for p in document.paragraphs}
     table_map = {t._element: t for t in document.tables}
 
-    blocks: List[Block] = []
+    blocks: list[Block] = []
     chapter = 0
     for index, child in enumerate(body.iterchildren()):
         if child.tag == qn("w:p"):
@@ -256,6 +263,305 @@ def chapter_tables(blocks: Sequence[Block], chapter: int) -> int:
     return sum(1 for b in blocks if b.kind == "tbl" and b.chapter == chapter)
 
 
+def _xml_root(document_xml: str):
+    payload = re.sub(r"^\s*<\?xml.*?\?>", "", document_xml, count=1, flags=re.DOTALL)
+    try:
+        return etree.fromstring(payload.encode("utf-8"))
+    except etree.XMLSyntaxError:
+        wrapper = (
+            '<root xmlns:w="http://schemas.openxmlformats.org/'
+            'wordprocessingml/2006/main">'
+            f"{payload}</root>"
+        )
+        return etree.fromstring(wrapper.encode("utf-8"))
+
+
+def _paragraph_direct_text(paragraph) -> str:
+    """返回段落自身文字；嵌套文本框的子段落单独处理。"""
+    p_tag = W_NS + "p"
+    t_tag = W_NS + "t"
+    separators = {W_NS + "tab", W_NS + "br", W_NS + "cr"}
+    parts: list[str] = []
+    for node in paragraph.iter():
+        if node is paragraph:
+            continue
+        ancestor = node.getparent()
+        while ancestor is not None and ancestor.tag != p_tag:
+            ancestor = ancestor.getparent()
+        if ancestor is not paragraph:
+            continue
+        if node.tag == t_tag:
+            parts.append(node.text or "")
+        elif node.tag in separators:
+            parts.append(" ")
+    return "".join(parts)
+
+
+def _paragraph_style_id(paragraph) -> str:
+    style = paragraph.find(f"./{W_NS}pPr/{W_NS}pStyle")
+    if style is None:
+        return ""
+    return str(style.get(W_NS + "val") or "").lower()
+
+
+def _inside_table_or_textbox(paragraph) -> bool:
+    containers = {W_NS + "tbl", W_NS + "txbxContent"}
+    ancestor = paragraph.getparent()
+    while ancestor is not None:
+        if ancestor.tag in containers:
+            return True
+        ancestor = ancestor.getparent()
+    return False
+
+
+def _chapter_xml_paragraph_texts(document_xml: str) -> dict[int, list[str]]:
+    """按正文章界提取第1—8章全部段落；段内拼接，段间保持分离。"""
+    if not document_xml:
+        return {}
+    root = _xml_root(document_xml)
+    p_tag = W_NS + "p"
+    heading_map = {}
+    for paragraph in root.iter(p_tag):
+        if _inside_table_or_textbox(paragraph):
+            continue
+        if _paragraph_style_id(paragraph).startswith("toc"):
+            continue
+        match = RE_CHAPTER.match(_paragraph_direct_text(paragraph).strip())
+        if not match:
+            continue
+        token = match.group(1)
+        chapter = int(token) if token.isdigit() else _CN_DIGITS.get(token, 0)
+        if 1 <= chapter <= 8:
+            # 目录与正文可能重复；最后一个匹配项是正文标题。
+            heading_map[paragraph] = chapter
+
+    texts_by_chapter: dict[int, list[str]] = {}
+    chapter = 0
+    for paragraph in root.iter(p_tag):
+        if paragraph in heading_map:
+            chapter = heading_map[paragraph]
+            continue
+        text = _paragraph_direct_text(paragraph)
+        compact = re.sub(r"\s+", "", text)
+        if (
+            not _inside_table_or_textbox(paragraph)
+            and (compact.startswith("附录") or RE_CHAPTER.match(text.strip()))
+        ):
+            chapter = 0
+        if 1 <= chapter <= 8 and text:
+            texts_by_chapter.setdefault(chapter, []).append(text)
+    return texts_by_chapter
+
+
+def check_global_platform_language(
+    blocks: Sequence[Block],
+    *,
+    document_xml: str = "",
+) -> list[Finding]:
+    """第1—8章全报告禁用平台管理语言（段落、表格、文本框均扫描）。
+
+    “平台”本身及“信息化平台、智能控制平台、创新平台”等正常业务表述
+    不在禁用词表中。精确禁用词命中时一律 P0，不允许白名单覆盖。
+    """
+    texts_by_chapter: dict[int, list[str]] = {}
+    for block in blocks:
+        if not 1 <= block.chapter <= 8:
+            continue
+        texts = texts_by_chapter.setdefault(block.chapter, [])
+        if block.kind == "p" and block.text:
+            texts.append(block.text)
+        elif block.kind == "tbl" and block.obj is not None:
+            try:
+                for row in block.obj.rows:
+                    texts.extend(
+                        str(getattr(cell, "text", "") or "")
+                        for cell in row.cells
+                    )
+            except Exception:
+                continue
+
+    for chapter, texts in _chapter_xml_paragraph_texts(document_xml).items():
+        texts_by_chapter.setdefault(chapter, []).extend(texts)
+
+    hit_chapters: list[int] = []
+    hits: list[str] = []
+    for chapter, texts in sorted(texts_by_chapter.items()):
+        compact_texts = [re.sub(r"\s+", "", text) for text in texts]
+        chapter_hits = [
+            term
+            for term in PLATFORM_LANGUAGE_BAD
+            if any(term in text for text in compact_texts)
+        ]
+        if chapter_hits:
+            hit_chapters.append(chapter)
+            hits.extend(term for term in chapter_hits if term not in hits)
+
+    if not hits:
+        return []
+    locations = "、".join(f"第{chapter}章" for chapter in hit_chapters)
+    location = f"全文（{locations}）" if locations else "全文"
+    return [Finding(
+        code="V3.STRUCT.PLATFORM_LANGUAGE",
+        category="写作规范",
+        severity=SEV_P0,
+        title="第1—8章出现平台管理语言",
+        detail=(
+            f"命中：{'、'.join(hits)}；"
+            f"位置：{locations or '全文'}"
+        ),
+        location=location,
+        expected=(
+            "使用资料、现场核查、统计台账或账单凭证口径；"
+            "允许信息化平台、智能控制平台、创新平台等正常表述"
+        ),
+        actual="、".join(hits),
+        suggestion=(
+            "删除平台状态语言，按证据来源改写；无证据项登记到 "
+            "missing_items.json 并使用【待补充数据】"
+        ),
+    )]
+
+
+def check_management_document_consistency(
+    blocks: Sequence[Block],
+    raw: dict[str, Any],
+) -> list[Finding]:
+    """检查第3章是否把“附件解析失败”误写成“管理制度不存在”。
+
+    - 只要制度字段为 1 且 management_files 有值，制度文件存在即已确认；
+      报告不得写“未见制度/未建立制度/未制定管理制度”。
+    - 附件尚未完成文字提取时，报告也不得据此推断机构、岗位、目标或考核
+      机制不存在；这类否定事实没有可核对的文本依据。
+    """
+    energy_saving = [
+        row for row in (raw.get("energy_saving") or [])
+        if isinstance(row, dict)
+    ]
+    energy_saving.sort(
+        key=lambda row: int(safe_float(row.get("statistical_year"))),
+        reverse=True,
+    )
+    target = next(
+        (
+            row for row in energy_saving
+            if str(row.get("energy_management")).strip() in {"1", "True", "true"}
+            and str(row.get("management_files") or "").strip()
+        ),
+        None,
+    )
+    management = raw.get("management") or {}
+    source_files = str(management.get("source_management_files") or "").strip()
+    if target is None and source_files:
+        target = {
+            "energy_management": management.get("source_management_flag"),
+            "management_files": source_files,
+        }
+    if target is None:
+        return []
+
+    ch3 = chapter_text(blocks, 3)
+    if not ch3:
+        return []
+
+    names = [
+        str(name).strip()
+        for name in (management.get("source_attachment_names") or [])
+        if str(name).strip()
+    ]
+    if not names:
+        names = [
+            str(row.get("name") or "").strip()
+            for row in (management.get("attachment_diagnostics") or [])
+            if isinstance(row, dict) and str(row.get("name") or "").strip()
+        ]
+    file_label = "、".join(names) or source_files or str(
+        target.get("management_files") or ""
+    )
+
+    org = str(management.get("management_org") or "").strip()
+    policy = str(management.get("management_policy") or "").strip()
+    excerpt = str(management.get("management_document_excerpt") or "").strip()
+    status = str(management.get("attachment_processing_status") or "").strip()
+    diagnostics_failed = any(
+        row.get("download_status") not in {"downloaded", "cached"}
+        or row.get("extraction_status") not in {"text_layer", "ocr"}
+        for row in (management.get("attachment_diagnostics") or [])
+        if isinstance(row, dict)
+    )
+    extraction_usable = (
+        not diagnostics_failed
+        and (bool(org or policy or excerpt) or status in {"processed", "text_extracted"})
+    )
+
+    system_denial = re.compile(
+        r"(?:(?:未见|未发现|不存在|缺少)[^。；\n]{0,20}"
+        r"(?:能源管理制度|节能管理制度|管理制度文件|管理办法)"
+        r"|(?:未建立|未制定)"
+        r"(?:能源管理制度|节能管理制度|管理制度文件|管理办法))"
+    )
+    absent_management_fact = re.compile(
+        r"(?:未见|未发现|未建立|未制定|未下达|未设立|未单独设立|"
+        r"尚未建立|不存在|缺少|未形成)"
+        r"[^。；\n]{0,36}(?:能源管理机构|能源管理岗位|岗位职责|"
+        r"节能目标|能源管理方针|管理方针|能耗定额|能耗下降指标|"
+        r"能耗指标|能耗统计台账|统计台账|考核机制|管理闭环)"
+    )
+    org_denial = re.compile(
+        r"(?:未设立|未建立|未单独设立|不存在)[^。；\n]{0,30}能源管理机构"
+    )
+    policy_denial = re.compile(
+        r"(?:未建立|未制定|尚未建立|不存在)[^。；\n]{0,30}"
+        r"(?:能源管理制度|能源管理方针|管理方针|节能目标)"
+    )
+
+    findings: list[Finding] = []
+    seen = set()
+    for block in blocks:
+        if block.kind != "p" or block.chapter != 3 or not block.text:
+            continue
+        for sentence in re.split(r"(?<=[。；！？，,\n])", block.text):
+            sentence = sentence.strip()
+            if not sentence or sentence in seen:
+                continue
+            probe = re.sub(r"\s+", "", sentence)
+            reason = ""
+            if system_denial.search(probe):
+                reason = "已填写有制度且存在制度文件，正文却否认制度存在"
+            elif not extraction_usable and absent_management_fact.search(probe):
+                reason = (
+                    "管理制度附件尚未完成文字提取，正文却推断管理要素不存在"
+                )
+            elif org and org_denial.search(probe):
+                reason = "已提炼出机构职责，正文却写成未设立能源管理机构"
+            elif policy and policy_denial.search(probe):
+                reason = "已提炼出目标方针，正文却写成未建立相关制度或目标"
+            if not reason:
+                continue
+            seen.add(sentence)
+            status_label = status or "未处理"
+            findings.append(Finding(
+                code="V3.CH3.MGMT_DOC_CONTRADICTION",
+                category="管理资料一致性",
+                severity=SEV_P0,
+                title="第3章把附件处理状态误写为管理事实",
+                detail=(
+                    f"{reason}；制度文件：{file_label}；"
+                    f"附件处理状态：{status_label}；原文：{sentence[:160]}"
+                ),
+                location="第3章",
+                expected=(
+                    "先陈述已收到制度文件；可核对的内容据原文写，"
+                    "无法核对的内容写【待核实】或【待补充数据】"
+                ),
+                actual=sentence[:160],
+                suggestion=(
+                    "按 _context.md 的“第3章管理事实”重写；附件解析失败只能"
+                    "说明内容待核实，不得反推管理制度或管理机制不存在"
+                ),
+            ))
+    return findings
+
+
 # ================================================================
 #  跨章数据一致性
 # ================================================================
@@ -265,13 +571,13 @@ def _normalize_area(value: str, wan: Optional[str]) -> float:
     return number * 10000.0 if wan else number
 
 
-def extract_areas(blocks: Sequence[Block]) -> Dict[int, List[float]]:
+def extract_areas(blocks: Sequence[Block]) -> dict[int, list[float]]:
     """按章节提取建筑面积陈述值（万 m² 已换算为 m²）。
 
     排除"建筑面积 + 阈值语（不低于/不超过/大于/小于/≥/≤）+ 数字"的**标准条文阈值**
     （见 `_AREA_THRESHOLD_WORDS`），否则引用条文会污染跨章面积一致性判定。
     """
-    found: Dict[int, List[float]] = {}
+    found: dict[int, list[float]] = {}
     for block in blocks:
         if block.kind != "p" or not block.text:
             continue
@@ -288,11 +594,11 @@ def extract_areas(blocks: Sequence[Block]) -> Dict[int, List[float]]:
 
 
 def check_area_consistency(
-    areas: Dict[int, List[float]],
+    areas: dict[int, list[float]],
     truth_area: float,
     garage_area: float = 0.0,
     unit_areas: Optional[Sequence[float]] = None,
-) -> List[Finding]:
+) -> list[Finding]:
     """D8 口径（2026-09-20）：全文允许两种面积口径——非指标章 = base.building_area；
     第5章指标分母 = 建筑面积扣除地下车库。两者之差视为合法，其余按容差判。
 
@@ -300,7 +606,7 @@ def check_area_consistency(
     面积{area}m²」，与 `_RE_AREA` 同形。近似任一逐栋面积（`buildings[].area`，
     经 `unit_areas` 传入）的陈述视为**合法分栋陈述**，不参与章级口径判定；
     既不近似章级口径、也不近似任何逐栋面积的陈述仍按 P0 报。"""
-    findings: List[Finding] = []
+    findings: list[Finding] = []
     flat = [(ch, v) for ch, values in areas.items() for v in values if v > 0]
     if not flat:
         return [
@@ -337,7 +643,7 @@ def check_area_consistency(
             and not any(_close(v, u) for u in units)
         ]
         if illegal:
-            chapter, value = sorted(illegal)[0]  # 同一偏差不重复报，定位一处即可
+            chapter, value = min(illegal)  # 同一偏差不重复报，定位一处即可
             expected_desc = (
                 f"{fmt_num(truth_area)} m²（或扣除地下车库后 {fmt_num(effective_area)} m²，D8）"
                 if effective_area < truth_area else f"{fmt_num(truth_area)} m²（data.json）"
@@ -387,22 +693,22 @@ def check_area_consistency(
     return findings
 
 
-def check_ch5_narrative(blocks: Sequence[Block]) -> List[Finding]:
+def check_ch5_narrative(blocks: Sequence[Block]) -> list[Finding]:
     """第5章各小节分析叙述检查（2026-09-20 新增）。
 
     - 小节范围：5.2.x / 5.3.x / 5.4.x
     - 0 字叙述 → P0（整节只有图表/公式，历史事故形态）
     - 叙述 < 80 字 → P1（偏薄）
-    - 5.3.x 缺「统计报告期内」定义段 / 缺「分别为」结论评价段 → P1
+    - 5.3.x 缺脚本确定性生成的定义段 / 结论句 → P0（模板合同阻断级；author 不得改写）
     - 5.4.x 缺基准规则/推导文字（未见 最近一年/三年平均/平均值）→ P1
     """
-    findings: List[Finding] = []
+    findings: list[Finding] = []
     sec_head = re.compile(r"^(5\.[234]\.\d+)(?=\s|　|$)")
     other_head = re.compile(r"^5(?:\.\d+){0,2}(?=\s|　|$)")
     caption = re.compile(r"^[图表]\s*\d")
     cur = None
-    stats: Dict[str, List[int]] = {}
-    texts: Dict[str, List[str]] = {}
+    stats: dict[str, list[int]] = {}
+    texts: dict[str, list[str]] = {}
 
     for b in blocks:
         if b.kind != "p" or not b.text or b.chapter != 5:
@@ -438,7 +744,7 @@ def check_ch5_narrative(blocks: Sequence[Block]) -> List[Finding]:
                 severity=SEV_P0,
                 title=f"第5章 {len(empty)} 个小节无分析叙述（只有图表/公式）",
                 detail="；".join(empty),
-                expected="5.2 四段式 / 5.3 定义段+结论评价段 / 5.4 规则段+逐品种推导（author 补写）",
+                expected="5.2 四段式 / 5.4 规则段+逐品种推导（author 补写）；5.3 定义/公式/变量/结论由 caliber/chapter5_agent 脚本确定性生成并逐字锁定",
                 actual=f"{len(empty)} 个小节 0 字叙述",
                 suggestion="在装配稿 ch5_import.md 上按 chapter5-templates 补写叙述段，重装后复验",
             )
@@ -456,7 +762,10 @@ def check_ch5_narrative(blocks: Sequence[Block]) -> List[Finding]:
         )
     sec53 = sorted(s for s in stats if s.startswith("5.3."))
     lack_def = [s for s in sec53 if not any("统计报告期内" in t for t in texts.get(s, []))]
-    lack_concl = [s for s in sec53 if not any("分别为" in t for t in texts.get(s, []))]
+    lack_concl = [s for s in sec53 if not any(
+        ("分别为" in t or "暂无定额标准可对标" in t or re.search(r"为\s*[−-]?\d", t))
+        for t in texts.get(s, [])
+    )]
     if lack_def or lack_concl:
         bits = []
         if lack_def:
@@ -467,11 +776,11 @@ def check_ch5_narrative(blocks: Sequence[Block]) -> List[Finding]:
             Finding(
                 code="V3.STRUCT.CH5_SECTION_TEXT",
                 category="章节完整性",
-                severity=SEV_P1,
-                title="第5章 5.3.x 结构不完整（定义段/结论评价段缺失）",
+                severity=SEV_P0,
+                title="第5章 5.3.x 模板段落不完整（定义段/结论句缺失或偏离脚本模板）",
                 detail="；".join(bits),
-                expected="指标定义段（标准原文）＋结论评价段（分别为x、y、z…）",
-                suggestion="按 chapter5-templates 5.3 各节模板补写",
+                expected="脚本确定性生成的 5.3 定义段＋表后纯事实结论句（与 chapter5_53_templates.py 逐字一致）",
+                suggestion="禁止 author 手写覆盖；回查 caliber/chapter5_agent 生成链并重跑报告，ea_docx_asserts.py::ch5_53_template 必须通过",
             )
         )
     sec54 = sorted(s for s in stats if s.startswith("5.4."))
@@ -498,7 +807,7 @@ def check_building_tables(
     *,
     public_building: bool = False,
     building_names: Sequence[str] = (),
-) -> List[Finding]:
+) -> list[Finding]:
     """建筑基本信息表结构（2026-09-20 新增，对齐公司正式报告口径）。
 
     识别：首格含「建筑名称/建筑物名称」（或「项目」表头且前 3 行出现建筑名称）。
@@ -508,8 +817,8 @@ def check_building_tables(
     if public_building:
         return _check_public_building_tables(blocks, building_names)
 
-    findings: List[Finding] = []
-    issues: List[str] = []
+    findings: list[Finding] = []
+    issues: list[str] = []
     ch8_idx = None
     for _i, _b in enumerate(blocks):
         if _b.kind == "p" and (_b.text or "").strip().startswith("第8章"):
@@ -540,15 +849,15 @@ def check_building_tables(
         if not is_bldg:
             continue
         loc = "附录" if (apx_idx is not None and _bi > apx_idx) else (
-            ("第%d章" % b.chapter) if getattr(b, "chapter", None) else "附录"
+            (f"第{b.chapter}章") if getattr(b, "chapter", None) else "附录"
         )
         n_cols = len(rows[0].cells)
         if n_cols != 4:
-            issues.append("%s 建筑表为 %d行×%d列（应为 4 列键值对）" % (loc, len(rows), n_cols))
+            issues.append(f"{loc} 建筑表为 {len(rows)}行×{n_cols}列（应为 4 列键值对）")
         if first_cell in ("项目", "序号") or (
             n_cols >= 2 and rows[0].cells[1].text.strip() == "内容"
         ):
-            issues.append("%s 建筑表出现表头行（应为无表头行）" % loc)
+            issues.append(f"{loc} 建筑表出现表头行（应为无表头行）")
         bold = False
         for c in rows[0].cells:
             for p in getattr(c, "paragraphs", ()):
@@ -556,14 +865,14 @@ def check_building_tables(
                     if r.bold:
                         bold = True
         if bold:
-            issues.append("%s 建筑表首行存在加粗（应为全表不加粗）" % loc)
+            issues.append(f"{loc} 建筑表首行存在加粗（应为全表不加粗）")
     if issues:
         findings.append(
             Finding(
                 code="V3.STRUCT.BLDG_TABLE",
                 category="章节完整性",
                 severity=SEV_P1,
-                title="建筑基本信息表结构不符（%d 处）" % len(issues),
+                title=f"建筑基本信息表结构不符（{len(issues)} 处）",
                 detail="；".join(issues[:8]),
                 expected="4 列键值对、无表头行、全表不加粗（公司正式报告口径，见 chapter-guides-1-4.md §7 v4.0）",
                 suggestion="按 §7 v4.0 重写 ch2/appendix 中该表（4 列、无表头行；装配链按首格「建筑物名称」自动不加粗/等宽）",
@@ -575,7 +884,7 @@ def check_building_tables(
 def _check_public_building_tables(
     blocks: Sequence[Block],
     building_names: Sequence[str],
-) -> List[Finding]:
+) -> list[Finding]:
     candidates = []
     for block_index, block in enumerate(blocks):
         if (
@@ -610,7 +919,7 @@ def _check_public_building_tables(
             continue
         candidates.append((block_index, block, rows, previous))
 
-    issues: List[str] = []
+    issues: list[str] = []
     if not candidates:
         issues.append("第2章未识别到建筑信息统计表")
     expected_count = len([name for name in building_names if str(name).strip()])
@@ -619,8 +928,8 @@ def _check_public_building_tables(
             f"建筑信息统计表 {len(candidates)} 张，应为 {expected_count} 张"
         )
 
-    table_numbers: List[int] = []
-    caption_names: List[str] = []
+    table_numbers: list[int] = []
+    caption_names: list[str] = []
     for table_index, (_block_index, _block, rows, previous) in enumerate(
         candidates, 1
     ):
@@ -633,7 +942,7 @@ def _check_public_building_tables(
         if any(not cell for cell in cells):
             issues.append(f"第{table_index}表存在空白单元格（缺值应写“—”）")
 
-        labels: List[str] = []
+        labels: list[str] = []
         for row in rows:
             if len(row.cells) > 0:
                 labels.append(re.sub(r"\s+", "", row.cells[0].text))
@@ -699,7 +1008,7 @@ def _check_public_building_tables(
     ]
 
 
-def check_energy_consistency(blocks: Sequence[Block]) -> List[Finding]:
+def check_energy_consistency(blocks: Sequence[Block]) -> list[Finding]:
     """第4章综合能耗与第5章综合能耗的最大陈述值比对。"""
     def max_tce(chapter: int) -> Optional[float]:
         values = [
@@ -730,7 +1039,7 @@ def check_energy_consistency(blocks: Sequence[Block]) -> List[Finding]:
     ]
 
 
-def check_year_coverage(blocks: Sequence[Block], years: Sequence[int]) -> List[Finding]:
+def check_year_coverage(blocks: Sequence[Block], years: Sequence[int]) -> list[Finding]:
     text = chapter_text(blocks, 5) + "\n" + chapter_text(blocks, 4)
     missing = [year for year in years if str(year) not in text]
     if not missing:
@@ -754,8 +1063,8 @@ def check_year_coverage(blocks: Sequence[Block], years: Sequence[int]) -> List[F
 # ================================================================
 
 def check_cover_consistency(
-    blocks: Sequence[Block], base: Optional[Dict[str, Any]]
-) -> List[Finding]:
+    blocks: Sequence[Block], base: Optional[dict[str, Any]]
+) -> list[Finding]:
     """封面必备要素必须存在，并与 data.json 的项目身份一致。"""
     base = base or {}
     cover_lines = [
@@ -772,7 +1081,7 @@ def check_cover_consistency(
         base.get("report_date") or base.get("audit_end") or ""
     ).strip()
 
-    findings: List[Finding] = []
+    findings: list[Finding] = []
     missing = []
     if "能源审计报告" not in cover_compact:
         missing.append("报告名称")
@@ -824,8 +1133,8 @@ def check_cover_consistency(
     return findings
 
 
-def check_chapters(blocks: Sequence[Block]) -> List[Finding]:
-    found: List[int] = []
+def check_chapters(blocks: Sequence[Block]) -> list[Finding]:
+    found: list[int] = []
     for block in blocks:
         if block.kind != "p":
             continue
@@ -833,7 +1142,7 @@ def check_chapters(blocks: Sequence[Block]) -> List[Finding]:
         if number and number not in found:
             found.append(number)
 
-    findings: List[Finding] = []
+    findings: list[Finding] = []
     missing = [c for c in EXPECTED_CHAPTERS if c not in found]
     if missing:
         findings.append(
@@ -879,9 +1188,9 @@ def check_chapters(blocks: Sequence[Block]) -> List[Finding]:
     return findings
 
 
-def check_province_rules(blocks: Sequence[Block]) -> List[Finding]:
+def check_province_rules(blocks: Sequence[Block]) -> list[Finding]:
     """1.6 省级规章条目数（≥3 条）。"""
-    section: List[str] = []
+    section: list[str] = []
     collecting = False
     for block in blocks:
         if block.kind != "p" or not block.text:
@@ -973,18 +1282,18 @@ def _ea_caption_key(text: Any) -> str:
 
 
 def _chapter6_photo_contracts(
-    equipment: Optional[Sequence[Dict[str, Any]]],
+    equipment: Optional[Sequence[dict[str, Any]]],
     *,
     include_unbound: bool = False,
-) -> List[Dict[str, Any]]:
+) -> list[dict[str, Any]]:
     """把一个设备展开为逐附件 ID 的图注契约。
 
     新数据使用 ``img_fields``：单字段图注为该设备名，多字段图注为
     “设备名 + 字段名”。同一字段的多个附件逐张生成独立契约。
     """
-    contracts: List[Dict[str, Any]] = []
+    contracts: list[dict[str, Any]] = []
     for item in equipment or []:
-        slots: List[Dict[str, Any]]
+        slots: list[dict[str, Any]]
         if callable(_EQUIPMENT_PHOTO_SLOTS):
             slots = _EQUIPMENT_PHOTO_SLOTS(item)
         else:
@@ -1021,7 +1330,7 @@ def _chapter6_photo_contracts(
     return contracts
 
 
-def _chapter6_table_device_names(blocks: Sequence["Block"]) -> List[str]:
+def _chapter6_table_device_names(blocks: Sequence[Block]) -> list[str]:
     names = []
     for block in blocks:
         if block.kind != "tbl" or block.obj is None:
@@ -1045,12 +1354,12 @@ def _chapter6_table_device_names(blocks: Sequence["Block"]) -> List[str]:
 
 
 def _missing_chapter6_photo_captions(
-    captions: Sequence["Block"],
-    equipment: Optional[Sequence[Dict[str, Any]]],
-    images: Optional[Sequence[Dict[str, Any]]] = None,
+    captions: Sequence[Block],
+    equipment: Optional[Sequence[dict[str, Any]]],
+    images: Optional[Sequence[dict[str, Any]]] = None,
     table_device_names: Optional[Sequence[str]] = None,
     unit_type: str = "",
-) -> List[str]:
+) -> list[str]:
     """返回已登记附件但缺少对应独立图注的项。
 
     附件 ID 是图注槽位存在的依据；本地文件是否存在不改变该检查。
@@ -1120,11 +1429,11 @@ def _missing_chapter6_photo_captions(
 
 
 def _chapter6_photo_section_mismatches(
-    blocks: Sequence["Block"],
-    equipment: Optional[Sequence[Dict[str, Any]]],
+    blocks: Sequence[Block],
+    equipment: Optional[Sequence[dict[str, Any]]],
     *,
-    base: Optional[Dict[str, Any]] = None,
-) -> List[Tuple[str, str, str]]:
+    base: Optional[dict[str, Any]] = None,
+) -> list[tuple[str, str, str]]:
     """按项目基础信息重算当前路由，返回图注放错的小节。"""
     if not callable(_CHAPTER6_ROUTER):
         # 快照里的 photo_section_key 是缓存结果；没有当前路由时
@@ -1153,7 +1462,7 @@ def _chapter6_photo_section_mismatches(
     if not route_equipment:
         return []
 
-    def actual_section(caption_index: int) -> Tuple[str, str]:
+    def actual_section(caption_index: int) -> tuple[str, str]:
         for block in reversed(blocks[:caption_index]):
             if block.kind != "p":
                 continue
@@ -1208,14 +1517,48 @@ def _chapter6_photo_section_mismatches(
     return mismatches
 
 
+def _expand_table_photo_captions(blocks: Sequence[Block]) -> list[Block]:
+    """把双列图片表单元格里的图注展开成块，紧跟其所属表格之后。
+
+    装配器的第6章设备照片、第5章图表均以表格排布（图注在单元格内），
+    V3 的图注/图片一致性检查只扫段落时会全判缺失。
+    """
+    out: list[Block] = []
+    for block in blocks:
+        out.append(block)
+        if block.kind != "tbl" or getattr(block, "obj", None) is None:
+            continue
+        try:
+            cells = [c for row in block.obj.rows for c in row.cells]
+        except Exception:
+            continue
+        for cell in cells:
+            try:
+                paras = list(cell.paragraphs)
+            except Exception:
+                continue
+            for para in paras:
+                text = (para.text or "").strip()
+                if text and (RE_CH6_FIGURE.match(text) or re.match(r"^图5\.\d+", text)):
+                    shim = Block(
+                        kind="p",
+                        index=getattr(block, "index", 0),
+                        text=text,
+                        chapter=getattr(block, "chapter", None),
+                        obj=para,
+                    )
+                    out.append(shim)
+    return out
+
+
 def check_chapter6_structure(
     blocks: Sequence[Block],
     *,
     public_institution: bool = False,
-    equipment: Optional[Sequence[Dict[str, Any]]] = None,
-    images: Optional[Sequence[Dict[str, Any]]] = None,
-    base: Optional[Dict[str, Any]] = None,
-) -> List[Finding]:
+    equipment: Optional[Sequence[dict[str, Any]]] = None,
+    images: Optional[Sequence[dict[str, Any]]] = None,
+    base: Optional[dict[str, Any]] = None,
+) -> list[Finding]:
     """第6章结构/内容/措辞检查（2026-10-21 重构，P1 只告警）。
 
     结构权威：`ea-authoring/references/chapter-guides-6-8.md`《第6章》。
@@ -1227,13 +1570,16 @@ def check_chapter6_structure(
     # 目录条目会继承"第6章"的 chapter 标记（形如「6.1 …\t41」），必须先剔除
     ch6 = [b for b in blocks
            if b.chapter == 6 and not (b.kind == "p" and re.search(r"\t\d+$", b.text))]
+    # 装配器把设备照片按双列图片表排布，图注落在**表格单元格**里；
+    # 只扫段落会把这些图注全部判成"缺失"，故展开为块序列（同一形态见第5章图）。
+    ch6 = _expand_table_photo_captions(ch6)
     if not ch6:
         return [Finding(
             code="V3.STRUCT.CHAPTER6_MISSING", category="章节完整性",
             severity=SEV_P1, title="第6章缺失", location="第6章",
             expected=CH6_TITLE, actual="未找到第6章")]
 
-    findings: List[Finding] = []
+    findings: list[Finding] = []
 
     def add(code: str, title: str, detail: str = "", expected: str = "", actual: str = "") -> None:
         findings.append(Finding(
@@ -1248,7 +1594,7 @@ def check_chapter6_structure(
             f"实测：{title or '（空）'}", CH6_TITLE, title)
 
     # 2. 主干（按名称匹配，允许编号随条件节顺延）
-    sections: List[Tuple[int, int, str]] = []
+    sections: list[tuple[int, int, str]] = []
     for i, b in enumerate(ch6):
         if b.kind != "p":
             continue
@@ -1289,7 +1635,7 @@ def check_chapter6_structure(
                 f"{len(subs)} 个")
 
         if public_institution and subs:
-            positions: List[Tuple[str, int]] = []
+            positions: list[tuple[str, int]] = []
             for sub_index, (_, sub_block) in enumerate(subs):
                 for order_index, (label, aliases) in enumerate(
                     CH6_PUBLIC_INSTITUTION_SYSTEM_ORDER
@@ -1397,11 +1743,24 @@ def check_chapter6_structure(
         if fig_nums != list(range(1, len(fig_nums) + 1)):
             add("V3.STRUCT.CHAPTER6_FIG_NUMBER", "第6章图注编号不连续",
                 f"实测：{fig_nums}", "1..N 连续", str(fig_nums))
-    img_paras = [b for b in ch6 if b.kind == "p" and "<w:drawing" in b.obj._p.xml]
-    if len(img_paras) != len(captions):
+    img_paras = [
+        b for b in ch6
+        if b.kind == "p" and getattr(b, "obj", None) is not None
+        and "<w:drawing" in b.obj._p.xml
+    ]
+    # 双列图片表里的图片不算段落；按表格 XML 里的 drawing 数补上
+    tbl_drawings = 0
+    for b in ch6:
+        if b.kind == "tbl" and getattr(b, "obj", None) is not None:
+            try:
+                tbl_drawings += b.obj._tbl.xml.count("<w:drawing")
+            except Exception:
+                pass
+    img_total = len(img_paras) + tbl_drawings
+    if img_total != len(captions):
         add("V3.STRUCT.CHAPTER6_FIG_COUNT", "第6章图片与图注数量不一致",
-            f"图片 {len(img_paras)} 张 / 图注 {len(captions)} 条",
-            "图注数=图片数", f"{len(img_paras)}/{len(captions)}")
+            f"图片 {img_total} 张 / 图注 {len(captions)} 条",
+            "图注数=图片数", f"{img_total}/{len(captions)}")
     missing_photo_captions = _missing_chapter6_photo_captions(
         captions,
         equipment,
@@ -1439,7 +1798,7 @@ def check_chapter6_structure(
     return findings
 
 
-def check_chapter5_figures(blocks: Sequence[Block]) -> List[Finding]:
+def check_chapter5_figures(blocks: Sequence[Block]) -> list[Finding]:
     """第5章图表校验：缺图可用可见“暂缺”说明降级为 P1，不阻断交付。"""
     ch5 = [
         block for block in blocks
@@ -1455,7 +1814,7 @@ def check_chapter5_figures(blocks: Sequence[Block]) -> List[Finding]:
         if block.kind == "p" and block.obj is not None
         and "<w:drawing" in block.obj._p.xml
     ]
-    findings: List[Finding] = []
+    findings: list[Finding] = []
 
     def add(code: str, title: str, detail: str,
             expected: str, actual: str,
@@ -1566,7 +1925,7 @@ def check_chapter5_figures(blocks: Sequence[Block]) -> List[Finding]:
 
 
 CH7_CLASSIFICATION_BAD = ("数据异常", "指标超标", "用能系统及设备问题", "计量与统计问题")
-CH7_PLATFORM_BAD = ("未登记", "待平台补录", "平台登记", "系统数据")
+CH7_PLATFORM_BAD = PLATFORM_LANGUAGE_BAD
 DEFAULT_CH7_METERING_CLASSES = ("用电", "用水", "用燃气", "用热")
 
 # 7.1.1 计量状态是 0/1/空三态：空值只能省略，不能改写成“未获取到资料”或“待核实”。
@@ -1589,7 +1948,7 @@ RE_HEATING_AREA_BILLING_DEFECT = re.compile(
 )
 
 
-def chapter7_metering_classes(raw: Optional[Dict[str, Any]]) -> Tuple[str, ...]:
+def chapter7_metering_classes(raw: Optional[dict[str, Any]]) -> tuple[str, ...]:
     """按 data.json 判断 7.1.1 实际需要覆盖的计量类别。
 
     年度消费量、计量器具或已登记设备任一成立即认为该类别存在；原始数据缺失时
@@ -1605,7 +1964,7 @@ def chapter7_metering_classes(raw: Optional[Dict[str, Any]]) -> Tuple[str, ...]:
     def positive(key: str) -> bool:
         return any(safe_float(row.get(key)) > 0 for row in yearly)
 
-    classes: List[str] = []
+    classes: list[str] = []
     if positive("electricity_kwh") or safe_float(metering.get("electric_meters")) > 0:
         classes.append("用电")
     if (
@@ -1641,7 +2000,7 @@ def check_chapter7_structure(
     blocks: Sequence[Block],
     *,
     metering_classes: Optional[Sequence[str]] = None,
-) -> List[Finding]:
+) -> list[Finding]:
     """第7章结构（2026-10-21 样板口径，P1 只告警）。
 
     结构：7.1 用能系统现状分析（7.1.1 能耗监测系统 + 7.1.2… 问题卡片）；
@@ -1655,7 +2014,7 @@ def check_chapter7_structure(
             severity=SEV_P1, title="第7章缺失", location="第7章",
             expected="第7章 节能效果与节能潜力分析", actual="未找到第7章")]
 
-    findings: List[Finding] = []
+    findings: list[Finding] = []
 
     def add(code: str, title: str, detail: str = "", expected: str = "", actual: str = "") -> None:
         findings.append(Finding(
@@ -1742,7 +2101,7 @@ def check_chapter7_structure(
     return findings
 
 
-def check_chapter7_711_metering_semantics(blocks: Sequence[Block]) -> List[Finding]:
+def check_chapter7_711_metering_semantics(blocks: Sequence[Block]) -> list[Finding]:
     """7.1.1 空计量字段不得被改写成“未获取到/待核实”。
 
     只扫描 7.1.1 到下一个 7.1.x（或 7.2）之间的正文。明确登记为 0 的
@@ -1772,7 +2131,7 @@ def check_chapter7_711_metering_semantics(blocks: Sequence[Block]) -> List[Findi
         len(ch7),
     )
 
-    hits: List[str] = []
+    hits: list[str] = []
     for block in ch7[start + 1:end]:
         if block.kind != "p" or not block.text:
             continue
@@ -1805,7 +2164,7 @@ def check_chapter7_711_metering_semantics(blocks: Sequence[Block]) -> List[Findi
 
 def check_heating_billing_semantics(
     blocks: Sequence[Block], heat_pay_type: str
-) -> List[Finding]:
+) -> list[Finding]:
     """按面积缴费不得被误写成热量计量缺陷。
 
     仅在 `data.json → metering.heat_pay_type` 明确为按面积缴费时触发。
@@ -1814,9 +2173,9 @@ def check_heating_billing_semantics(
     if "按面积" not in str(heat_pay_type or ""):
         return []
 
-    hits: List[Tuple[int, str, str]] = []
+    hits: list[tuple[int, str, str]] = []
     for block in blocks:
-        texts: List[str] = []
+        texts: list[str] = []
         if block.kind == "p" and block.text:
             texts.append(block.text)
         elif block.kind == "tbl":
@@ -1871,7 +2230,7 @@ RE_APPENDIX_START = re.compile(r"^附录(?:\s*[:：]|[0-9一二三四五六七�
 RE_PAREN_ITEM = re.compile(r"^[（(]\d+[)）]\s*\S")
 
 
-def check_chapter8_summary(blocks: Sequence[Block]) -> List[Finding]:
+def check_chapter8_summary(blocks: Sequence[Block]) -> list[Finding]:
     """检查第8章是否为平铺结论，并与第5/7章条目数及名称联动。
 
     第8章按三份外部样板采用平铺结构：无 8.x 分节、无表格；建议清单每项
@@ -1906,7 +2265,7 @@ def check_chapter8_summary(blocks: Sequence[Block]) -> List[Finding]:
             end = i
             break
     ch8 = blocks[title_index:end]
-    findings: List[Finding] = []
+    findings: list[Finding] = []
 
     def add(code: str, title: str, detail: str = "",
             expected: str = "", actual: str = "") -> None:
@@ -1997,7 +2356,7 @@ def check_chapter8_summary(blocks: Sequence[Block]) -> List[Finding]:
         r"提出[^。；\n]{0,20}建议(?:共计)?\s*(\d+)\s*条",
         chapter8_text,
     )
-    count_errors: List[str] = []
+    count_errors: list[str] = []
     if problem_titles:
         if not problem_match:
             count_errors.append(f"未写问题数量（应为{len(problem_titles)}项）")
@@ -2062,9 +2421,9 @@ def check_chapter8_summary(blocks: Sequence[Block]) -> List[Finding]:
 
 
 def check_tables_and_placeholders(
-    blocks: Sequence[Block], registry: Sequence[Dict[str, str]] = ()
-) -> List[Finding]:
-    findings: List[Finding] = []
+    blocks: Sequence[Block], registry: Sequence[dict[str, str]] = ()
+) -> list[Finding]:
+    findings: list[Finding] = []
     total_tables = sum(1 for b in blocks if b.kind == "tbl")
     if total_tables < MIN_TABLES:
         findings.append(
@@ -2081,16 +2440,20 @@ def check_tables_and_placeholders(
 
     # 表题检查：正文为「表X.Y 标题」；附录为「表N 标题」，每个附录独立从1编号。
     # 封面/信息表区域（第1章之前）不计；封面三表在 CAPTIONLESS_ALLOWED 内豁免；5.1 参考表走 CH5_REF_TABLES 专项检查。
-    captionless: List[str] = []
-    ch5_ref: List[str] = []
-    appendix_numbering: List[str] = []
-    last_appendix_table: Dict[int, int] = {}
+    captionless: list[str] = []
+    ch5_ref: list[str] = []
+    appendix_numbering: list[str] = []
+    last_appendix_table: dict[int, int] = {}
     prev_text, prev_chapter = "", None
     current_appendix, prev_appendix = 0, 0
     for b in blocks:
         text = (b.text or "").strip()
         if b.kind == "p":
             if text:
+                # 目录缓存条目（Word 更新目录后以「\t页码」结尾）：不参与表题/附录章节判定，
+                # 否则目录里的「附录1：…」会把后续正文表格全部当成附录表。
+                if re.search(r"\t\d+$", text):
+                    continue
                 appendix_heading = RE_APPENDIX_HEADING.match(text)
                 if appendix_heading:
                     current_appendix = int(appendix_heading.group(1))
@@ -2170,7 +2533,7 @@ def check_tables_and_placeholders(
     full_text = "\n".join(b.text for b in blocks if b.kind == "p")
     # 表格单元格文本并入占位符扫描（表内【待补充】也必须 P0 阻塞；
     # 原实现只扫段落，审计基本信息表/设备表内的占位符必然漏检）
-    _cell_texts: List[str] = []
+    _cell_texts: list[str] = []
     for b in blocks:
         if b.kind != "tbl":
             continue
@@ -2184,8 +2547,8 @@ def check_tables_and_placeholders(
         full_text = full_text + "\n" + "\n".join(_cell_texts)
 
     # 占位符按"每段/每单元格"逐个归属，区分"已登记的数据缺失"与"真漏填"
-    scan_texts: List[str] = [b.text for b in blocks if b.kind == "p" and b.text] + _cell_texts
-    registered_keywords: List[str] = []
+    scan_texts: list[str] = [b.text for b in blocks if b.kind == "p" and b.text] + _cell_texts
+    registered_keywords: list[str] = []
     for item in registry:
         for key in ("field", "label", "location"):
             value = str(item.get(key) or "").strip()
@@ -2259,7 +2622,7 @@ class Violation:
 
     label: str
     expected: str
-    samples: List[str] = field(default_factory=list)
+    samples: list[str] = field(default_factory=list)
     count: int = 0
 
     def add(self, sample: str) -> None:
@@ -2277,7 +2640,7 @@ def _east_asia_font(run: Any) -> Optional[str]:
     return properties.rFonts.get(qn("w:eastAsia"))
 
 
-def _paragraph_font(paragraph: Any) -> Tuple[Optional[str], Optional[float], Optional[bool]]:
+def _paragraph_font(paragraph: Any) -> tuple[Optional[str], Optional[float], Optional[bool]]:
     """取首个非空 run 的显式字体设置。None 表示继承样式，不判违规。"""
     for run in paragraph.runs:
         if not run.text.strip():
@@ -2300,7 +2663,7 @@ def _classify(text: str) -> str:
     return "body" if len(text) >= BODY_MIN_CHARS else "skip"
 
 
-def check_format(blocks: Sequence[Block]) -> List[Finding]:
+def check_format(blocks: Sequence[Block]) -> list[Finding]:
     specs = {
         "h1": FMT_H1,
         "h2": FMT_H2,
@@ -2308,7 +2671,7 @@ def check_format(blocks: Sequence[Block]) -> List[Finding]:
         "body": FMT_BODY,
         "caption": FMT_CAPTION,
     }
-    violations: Dict[str, Violation] = {}
+    violations: dict[str, Violation] = {}
 
     def record(key: str, label: str, expected: str, sample: str) -> None:
         violations.setdefault(key, Violation(label, expected)).add(sample)
@@ -2395,13 +2758,13 @@ def check_format(blocks: Sequence[Block]) -> List[Finding]:
 
 def locate_report(
     project: str, report: Optional[str] = None, output_dir: Optional[str] = None
-) -> Tuple[Optional[Path], str]:
+) -> tuple[Optional[Path], str]:
     if report:
         path = Path(report).expanduser()
         return (path, "") if path.is_file() else (None, f"报告文件不存在: {path}")
 
     search_dirs = [project_dir(project, output_dir), Path.cwd()]
-    candidates: List[Path] = []
+    candidates: list[Path] = []
     for directory in search_dirs:
         if directory.is_dir():
             candidates += [
@@ -2422,18 +2785,18 @@ def locate_report(
 
 def load_missing_registry(
     project: str, output_dir: Optional[str] = None
-) -> List[Dict[str, str]]:
+) -> list[dict[str, str]]:
     """读 <项目>/missing_items.json（可选）。缺失返回空列表 → 占位符一律按 P0 处理。"""
     path = project_dir(project, output_dir) / MISSING_REGISTRY_FILE
     data = read_json(path)
     items = data.get("items") if isinstance(data, dict) else None
-    out: List[Dict[str, str]] = []
+    out: list[dict[str, str]] = []
     for item in items or []:
         if isinstance(item, dict):
             out.append({str(k): str(v) for k, v in item.items() if v is not None})
     return out
 
-def check_attribution_layering(project: str) -> List[Finding]:
+def check_attribution_layering(project: str) -> list[Finding]:
     """5.2「归因下沉」律 1 —— 总量图注后第一段不得含归因词（2026-09-29 接入自动闸门）。
 
     此前该检查只能手动跑：`ea-validation/scripts/check_attribution_layering.py` 的 docstring 自述
@@ -2449,7 +2812,7 @@ def check_attribution_layering(project: str) -> List[Finding]:
         if _scripts_dir not in sys.path:
             sys.path.insert(0, _scripts_dir)
         from check_attribution_layering import resolve_source, scan  # type: ignore
-    except Exception as exc:  # noqa: BLE001 —— 检查器不可用不得让整轮审查失败
+    except Exception as exc:
         return [Finding(
             code="V3.CH5.ATTRIB_CHECKER_UNAVAILABLE",
             category="写作规范",
@@ -2464,7 +2827,7 @@ def check_attribution_layering(project: str) -> List[Finding]:
         return []
     try:
         hits, _checked = scan(src.read_text(encoding="utf-8", errors="replace").splitlines())
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         return [Finding(
             code="V3.CH5.ATTRIB_CHECKER_UNAVAILABLE",
             category="写作规范",
@@ -2474,7 +2837,7 @@ def check_attribution_layering(project: str) -> List[Finding]:
             suggestion="确认第5章装配稿编码正常（UTF-8）",
         )]
 
-    out: List[Finding] = []
+    out: list[Finding] = []
     for h in hits:
         words = "、".join(h.get("words") or [])
         out.append(Finding(
@@ -2511,7 +2874,7 @@ def run(
     try:
         document = Document(str(path))
         blocks = parse_blocks(document)
-    except Exception as exc:  # noqa: BLE001 — docx 解析异常形态多样，统一降级
+    except Exception as exc:
         return build_result(MODE, project, [], error=f"报告解析失败 ({path.name}): {exc}")
 
     raw = read_json(project_data_path(project))
@@ -2529,10 +2892,15 @@ def run(
         ((raw or {}).get("metering") or {}).get("heat_pay_type") or ""
     ).strip()
 
-    findings: List[Finding] = []
+    findings: list[Finding] = []
     registry = load_missing_registry(project, output_dir)
+    findings += check_global_platform_language(
+        blocks,
+        document_xml=document.element.xml,
+    )
     findings += check_cover_consistency(blocks, base)
     findings += check_chapters(blocks)
+    findings += check_management_document_consistency(blocks, raw or {})
     findings += check_heating_billing_semantics(blocks, heat_pay_type)
     findings += check_tables_and_placeholders(blocks, registry)
     findings += check_province_rules(blocks)

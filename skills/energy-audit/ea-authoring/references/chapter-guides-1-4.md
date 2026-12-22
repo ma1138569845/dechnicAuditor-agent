@@ -426,9 +426,12 @@ LLM 只产出「需要什么内容 / 什么表 / 什么图」，不产出「怎�
 ## 第3章 能源资源管理状况（原 chapter3-guide）
 
 > 数据链路（本指南只指导 LLM 写作，不依赖正文生成脚本）：
-> - `tools/energy_audit/file_resolver.py` — `enrich_management_info()`（采集阶段制度文件提炼）
-> - `tools/energy_audit/llm_client.py` — `summarize_management_docs()`（LLM 提炼 3.1/3.2）
+> - `tools/energy_audit/file_resolver.py` — `enrich_management_info()`（采集阶段下载、文字提取/OCR 与原文节选）
+> - `tools/energy_audit/llm_client.py` — 可选 `summarize_management_docs()`；不可用时作者直接依据原文节选写作
 > - `tools/energy_audit/imitate_pipeline.py` — 仿写管道（新参考模式）
+>
+> **管理制度附件事实门**：先读 [chapter3-management-evidence.md](chapter3-management-evidence.md)。
+> 文件已提交但解析失败时，只能写内容待核实，不得写成“未见制度”或管理机制不存在。
 
 ---
 
@@ -454,7 +457,7 @@ LLM 只产出「需要什么内容 / 什么表 / 什么图」，不产出「怎�
 2. **同类成稿参考（推荐）**：按 `energy-audit-core/references/WORKFLOW.md` 第六节取参考——
    `reference_library.search_local_references("第3章", tags)`（本地、离线永远可用）拿同类成稿的
    3.1/3.2 段落，**只仿段落结构与句式层级**；机构名、制度文件名称、荣誉、数字一律换成本单位实际
-   （未知标【待补充】）。**每查一次登记** `<项目>/chapter_md/_retrieval_log.md`（第3章是 S14 必需登记章）。
+   （未知标【待补充数据】）。**每查一次登记** `<项目>/chapter_md/_retrieval_log.md`（第3章是 S14 必需登记章）。
    旧仿写轨（`energy_audit_imitate_paragraph` 工具 / `python -m tools.energy_audit.imitate_pipeline`，
    属 `energy-audit-imitate` 技能）**降为可选兜底**：仅当本地成稿库与报告向量库都不可用时使用，
    取回文本同样按上面口径替换专名（`imitate_pipeline.CHAPTER_CONTEXTS["第3章"]` 仍可用作章节归一口径）。
@@ -469,7 +472,7 @@ LLM 只产出「需要什么内容 / 什么表 / 什么图」，不产出「怎�
 **数据源（优先）**：`proj.management.management_org` —— 采集阶段 `enrich_management_info()` 已下载制度文件并 LLM 提炼组织架构/岗位/职责分工，回填此字段。
 
 - **非空**：直接作为 3.1 正文。段落组织参考：落实节能国策与上级会议精神 → 引用制度文件名称 → 管理机构设置 → 职责表述（取自提炼结果）。
-- **为空**：author 按 `institution_category` 选用下方模板（2026-09-04 对齐正式报告口径），结合单位实际微调（禁止照抄其他单位的具体名称）。
+- **为空**：先检查 `_context.md` 的“第3章管理事实（硬约束）”。已有制度文件或原文节选时，按附件事实写作；只有未提交制度文件时，才可按 `institution_category` 选用下方模板（2026-09-04 对齐正式报告口径），结合单位实际微调（禁止照抄其他单位的具体名称）。
 
 **机构类型映射**（`proj.base.institution_category` 取值：医疗/教育/党政机关/场馆机构/体育/政务服务中心）：
 
@@ -540,7 +543,7 @@ LLM 只产出「需要什么内容 / 什么表 / 什么图」，不产出「怎�
 
 - 入口：`reference_library.search_local_references("第3章", tags)`（本地、离线永远可用；tags 至少含 `institution_category`），跨库召回用 `energy_audit_rag_search` —— 目录与降级链以 `energy-audit-core/references/WORKFLOW.md` 第六节为准，本指南不复述
 - **每查一次登记** `<项目>/chapter_md/_retrieval_log.md`（S14 必需章）
-- 仿写范围=**段落结构与句式风格**；机构名、制度文件名称、荣誉等具体信息必须替换为本单位实际（未知则标【待补充】），**禁止照抄其他单位名称**
+- 仿写范围=**段落结构与句式风格**；机构名、制度文件名称、荣誉等具体信息必须替换为本单位实际（未知则标【待补充数据】），**禁止照抄其他单位名称**
 - 与字段互核：`es.energy_management == 0` 时不得写成"已建立完善制度"，`== None` 时不得虚构制度名
 - 旧仿写轨（`run_imitate` / `python -m tools.energy_audit.imitate_pipeline --project XX --chapter 第3章`，属 `energy-audit-imitate` 技能）降为**可选兜底**，仅在本地成稿库与向量库都不可用时用
 - 同类成稿也不可用时，再走下面兜底：
@@ -694,6 +697,7 @@ author 想进一步扩展时，可用下面的引言段句式与编号列表（�
 - 3.2 目标方针：`proj.management.management_policy`（目标+方针合并段）；`es.energy_management`（1=有制度，0=无制度，None=未填写）判定的制度句在 `management_policy` 为空时叠加。`management_goals` 当前未消费。
 - 3.3 问题/成效：`proj.management.honors`；`es.has_awards` / `es.award_name` / `es.energy_pain_points`。
 - 3.4 改造：`es.lighting_replacement` / `ac_replacement` / `water_saving_fixture_replacement` / `central_ac_control` / `other_measures` / `third_party_system` / `charging_pile` / `charging_settlement` / `charging_installation` / `third_party_outsource` / `outsource_content` / `outsource_settlement`。
+- 管理制度附件事实：`management.source_management_flag` / `source_management_files` / `source_attachment_names` / `attachment_processing_status` / `attachment_diagnostics` / `management_document_excerpt`。
 - 制度文件图片：`es.management_file_images` + `es.award_certificate_images`（本地路径，采集阶段已下载）；`proj.images[]` 分类 `'管理文件/荣誉'`。
 - 最新一条节能管理信息：`es = max((e for e in proj.energy_saving if e), key=lambda e: e.statistical_year or 0, default=None)`。
 - `management_files` 存的是**文件 ID 串**（逗号分隔，供 `file_resolver` 解析下载），**不是可直接引用的路径，勿当路径用**。

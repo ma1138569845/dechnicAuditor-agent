@@ -135,7 +135,7 @@ python <skills>/ea-validation/scripts/data_verification_agent.py <项目名> --m
 hermes -p editor chat -q "<任务描述>" -Q    # background=true, notify_on_complete=true
 ```
 
-任务描述需包含：单位全称、任务类型（采集/校验/报告）、已知数据位置、上游产出路径、用户要求（如缺失数据必须标【待补充】）。
+任务描述需包含：单位全称、任务类型（采集/校验/报告）、已知数据位置、上游产出路径、用户要求（如缺失数据必须标【待补充数据】并登记到 `missing_items.json`）。
 
 ### 核验（default 保留质量把关）
 

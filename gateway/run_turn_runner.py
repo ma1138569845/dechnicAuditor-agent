@@ -1222,8 +1222,6 @@ class TurnRunner(GatewayTurnProgressMixin, GatewaySessionAgentMixin):
                 kwargs["persist_user_display_kind"] = ctx.persist_user_display_kind
             if ctx.persist_user_display_metadata:
                 kwargs["persist_user_display_metadata"] = ctx.persist_user_display_metadata
-            if ctx.moa_config is not None:
-                kwargs["moa_config"] = ctx.moa_config
             from tools.skill_intent_resolve import parse_skill_write_intent, resolve_skill_write_context
             parsed_intent = parse_skill_write_intent(ctx.skill_write_intent)
             if parsed_intent is not None and "skill_write_context" not in kwargs:

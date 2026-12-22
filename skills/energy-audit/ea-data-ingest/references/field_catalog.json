@@ -1,0 +1,150 @@
+{
+  "catalog_version": "1.0.0",
+  "domains": {
+    "energy": {
+      "domain": "energy",
+      "target_table": "ts_institution_energy_main",
+      "child_table": "ts_institution_energy_data",
+      "write_mode": "draft_only",
+      "draft_flag_field": "isDraft",
+      "draft_flag_value": 1,
+      "business_key": [
+        "customerId",
+        "year",
+        "dataType",
+        "energyCode"
+      ],
+      "record_key": [
+        "year",
+        "dataType",
+        "energyCode"
+      ],
+      "operations": [
+        "upsert"
+      ],
+      "fields": {
+        "year": {
+          "type": "integer",
+          "label": "年份",
+          "required": true,
+          "minimum": 2000,
+          "maximum": 2100
+        },
+        "dataType": {
+          "type": "integer",
+          "label": "数据类型",
+          "required": true,
+          "enum": {
+            "1": "能耗",
+            "2": "费用",
+            "3": "供冷",
+            "4": "供热能耗",
+            "5": "交通能耗",
+            "7": "供热费用",
+            "8": "交通费用"
+          }
+        },
+        "energyCode": {
+          "type": "string",
+          "label": "能源编码",
+          "required": true,
+          "source": "references/energy_codes.json"
+        },
+        "energyName": {
+          "type": "string",
+          "label": "能源名称",
+          "required": false
+        },
+        "energyUnit": {
+          "type": "string",
+          "label": "能源单位",
+          "required": true,
+          "rule": "consume canonical unit from energy_codes; cost unit is 元/万元/千元"
+        },
+        "standardCoalCoefficient": {
+          "type": "decimal",
+          "label": "标准煤系数",
+          "required": false
+        },
+        "granularity": {
+          "type": "integer",
+          "label": "统计粒度",
+          "required": true,
+          "enum": {
+            "1": "月",
+            "2": "双月",
+            "3": "季度",
+            "4": "半年",
+            "5": "年"
+          }
+        },
+        "isAlone": {
+          "type": "integer",
+          "label": "单独计量",
+          "required": true,
+          "enum": {
+            "0": "否",
+            "1": "是"
+          },
+          "default_for_single_measure": 1
+        },
+        "datas": {
+          "type": "array",
+          "label": "周期明细",
+          "required": true,
+          "min_items": 1,
+          "items": "ts_institution_energy_data"
+        },
+        "alones": {
+          "type": "array",
+          "label": "合计计量信息",
+          "required": false,
+          "items": "ts_institution_energy_alone"
+        }
+      },
+      "child_fields": {
+        "periodCode": {
+          "type": "string",
+          "label": "周期编码",
+          "required": true,
+          "examples": [
+            "01",
+            "01~02",
+            "01~03",
+            "01~06",
+            "YEAR"
+          ]
+        },
+        "periodName": {
+          "type": "string",
+          "label": "周期名称",
+          "required": false
+        },
+        "energyValue": {
+          "type": "decimal",
+          "label": "周期用量",
+          "required": true
+        },
+        "realValue": {
+          "type": "decimal",
+          "label": "周期真实用量",
+          "required": false
+        },
+        "energyUnit": {
+          "type": "string",
+          "label": "能源单位",
+          "required": false
+        }
+      },
+      "forbidden_fields": [
+        "isDraft",
+        "versionCode",
+        "versionId",
+        "tenantId",
+        "deleted",
+        "creator",
+        "updater"
+      ]
+    }
+  }
+}

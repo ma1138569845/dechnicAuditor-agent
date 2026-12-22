@@ -171,6 +171,31 @@ class Chapter5FigureGenerationTests(unittest.TestCase):
             for figure in missing:
                 self.assertIn(figure["caption"], markdown)
 
+    def test_year_specific_people_counts_drive_tables_and_denominators(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            config = self.config(root)
+            config["people_count"] = 234
+            config["people_by_year"] = {
+                "2022": 228,
+                "2023": 229,
+                "2024": 234,
+            }
+
+            markdown = self.module.generate_chapter5_md(
+                self.data(), config, {"figures": []}
+            )
+
+            self.assertIn("| 用能人数 | 228 | 229 | 234 |", markdown)
+            self.assertIn(
+                "| 人均综合能耗（kgce/（p·a）） | 2.16 | 2.15 | 2.11 |",
+                markdown,
+            )
+            self.assertIn(
+                "| 人均机关取水量（m³/（人·a）） | 1.05 | 1.05 | 1.03 |",
+                markdown,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
