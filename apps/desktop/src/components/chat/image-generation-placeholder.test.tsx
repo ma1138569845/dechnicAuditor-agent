@@ -86,7 +86,9 @@ describe('DiffusionCanvas scheduling', () => {
     ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
     vi.spyOn(document, 'hasFocus').mockReturnValue(true)
     windowState = installWindowStateBridge()
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context2d())
+    // pixi v8 augments HTMLCanvasElement.getContext with a webgpu overload
+    // (returns GPUCanvasContext), so the mock must be widened via `never`.
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context2d() as never)
   })
 
   afterEach(() => {
