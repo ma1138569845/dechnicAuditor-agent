@@ -4,7 +4,7 @@ sidebar_label: "Kanban Energy Audit Orchestrator"
 description: "能源审计报告Kanban多Agent编排器——自动化大规模公共机构能源审计"
 ---
 
-{/* This page is auto-generated from the skill's SKILL.md by website/scripts/generate-skill-docs.py. Edit the source SKILL.md, not this page. */}
+<!-- This page is auto-generated from the skill's SKILL.md by apps/docs/scripts/generate-skill-docs.py. Edit the source SKILL.md, not this page. -->
 
 # Kanban Energy Audit Orchestrator
 

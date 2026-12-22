@@ -4,7 +4,7 @@ sidebar_label: "Energy Audit Report Qa"
 description: "对照核查能源审计报告（生成版vs正式版）：docx 提取+三级数据校验+高频错误清单"
 ---
 
-{/* This page is auto-generated from the skill's SKILL.md by website/scripts/generate-skill-docs.py. Edit the source SKILL.md, not this page. */}
+<!-- This page is auto-generated from the skill's SKILL.md by apps/docs/scripts/generate-skill-docs.py. Edit the source SKILL.md, not this page. -->
 
 # Energy Audit Report Qa
 
@@ -51,7 +51,8 @@ DB 查询细节见 `energy-audit-pg-data` skill（版本机制、表结构陷阱
 
 - 第2章必须叫“建筑概况”；
 - 第6章固定 6.1 用电 / 6.2 用水 / 6.3 其他；
-- 办公/场馆 5 项指标，公寓/饭店 3 项；
+- 办公/场馆 5 项指标，公寓/饭店 2 项（单位可比综合能耗、单位床年用水量）；
+- 饭店 760 三档固定写约束值/基准值/引导值，评价沿用公共机构四档短语；
 - 电力折标 0.1229，禁 DB37；
 - 只有附录1（建筑能耗数据信息表）与附录2（折标系数）；
 - 上述结构、指标、系数、附录和跨族术语检查为阻塞项（P0）。
@@ -83,7 +84,7 @@ DB 查询细节见 `energy-audit-pg-data` skill（版本机制、表结构陷阱
 ### Step 1: docx 提取与结构对照
 
 - python-docx 按文档顺序提取段落+表格：遍历 `document.element.body` 子元素（w:p→Paragraph，w:tbl→Table），表格单元格换行用 `⏎` 连接，保留样式名（Heading/表头/toc）→ 导出 txt 逐行对照。**勿用正则解析 document.xml 里的 &lt;w:tbl>**（嵌套表格会撕裂匹配），python-docx 是唯一可靠路径
-- 统计对比：段落数 / 表格数 / 图片数（zipfile 查 `word/media/`）/ 分节数（sections）/ 总字数 / 【待补充】计数
+- 统计对比：段落数 / 表格数 / 图片数（zipfile 查 `word/media/`）/ 分节数（sections）/ 总字数 / `【待补充数据】` 计数（旧 `【待补充】` 仅按兼容项识别）
 - 标题树逐章对照：章节缺失（如附录 1-7、6.5 室内环境检测）、节数划分差异、标题命名差异
 
 ### Step 2: 数据对照清单（按序核验）
@@ -139,7 +140,7 @@ DB 查询细节见 `energy-audit-pg-data` skill（版本机制、表结构陷阱
 | 模板误用 | 厨房炊事用气被诊断成"燃气锅炉效率下降" | 措施库套用与项目事实矛盾（项目无锅炉） |
 | 建筑参数矛盾 | 外墙保温"有" vs"实心黏土砖（其它）"；供暖末端风机盘管 vs 散热器 | 数据源不一致 |
 | 委托方/时间错误 | 委托方写成被审计单位；审计时间/封面日期不符 | 输入配置错误 |
-| 交付占位 | 封面人员表/表2-1 等约 20 处【待补充】 | 输入数据未补全即交付；基本信息三张表完整根因链见下节 |
+| 交付占位 | 封面人员表/表2-1 等约 20 处【待补充数据】 | 输入数据未补全即交付；基本信息三张表完整根因链见下节 |
 
 ## 现场照片缺失根因链（烟台法院实证 2026-09：生成版 11 图 vs 正式版 40 图）
 
@@ -152,21 +153,21 @@ DB 查询细节见 `energy-audit-pg-data` skill（版本机制、表结构陷阱
 
 修复模式：①profile config 修 toolsets+cwd（datacollection/datava/caliber/author 四个 worker 都要查）；②skill/SOUL.md 加硬规则"采集必须走 repo 工具链，import 失败停下来报告断链，禁止手写直连脚本";③pg_collector 采集 scene_img_id/build_img/device_img → file_resolver 解析下载 → ImageItem(category=单位整体外观/建筑外观/计量器具) 写入 proj.images；④`photo_manager.check_photos` 以 `project_data.PHOTO_CATEGORIES` 为唯一分类契约校验各章照片。建筑外观统一用 `建筑外观` + `building_name` 表示逐栋归属，缴费发票统一用 `缴费发票`；旧数据里的 `各建筑外观`、`能耗账单` 只在读取边界自动归一。落地细节见 energy-audit-pg-data skill 与 repo `tools/energy_audit/photo_manager.py`。
 
-## 基本信息三张表【待补充】根因链（烟台法院实证 2026-09）
+## 基本信息三张表缺失占位根因链（烟台法院实证 2026-09）
 
-现象：正式版三张表（能源审计机构信息表/审计组成员/配合人员）数据完整，Agent 生成版只有机构名称有值，地址/负责人/联系方式/人员全【待补充】。根因是**四层链路全部断点**，不是单点漏填：
+现象：正式版三张表（能源审计机构信息表/审计组成员/配合人员）数据完整，Agent 生成版只有机构名称有值，地址/负责人/联系方式/人员全是当时的旧 `【待补充】`。根因是**四层链路全部断点**，不是单点漏填：
 
 1. **数据层**：真实值（审计机构地址/负责人/审计组名单）只存在于正式报告，DB 从未录入。实测 PG：`ts_project_audit_user`/`ts_project_audited_user` 全库仅其他项目 1 条测试数据；`ts_customer_info` 的 contact/mobile 为空；`ts_institution_project` 只有测试值（audit_dept_name=同方德诚测试公司-1、audit_dept_person=吕晓晗）
 2. **模型层**：datacollection 采集模型（ProjectBase）无审计机构地址/负责人/电话、无审计组/配合人员字段 → data.json 永远不会携带这些数据
-3. **写作层**（author 写作审计信息表时）：team_members/cooperation 曾**硬编码【待补充】占位**，从不查 `ts_project_audit_user`；institution 取被审计单位字段（b.unit_name/b.address/b.contact_person/b.contact_phone），与"能源审计机构信息表"语义错位。pg_collector 虽查了 audit_users，但字段映射对不上（DB position/degree/qualifications → 生成器要 role/education/certification），且未接入 report_data
-4. **校验层**：data_check 只查 team_members 非空（占位恒通过）；V1 `mode_data_check.py` 把 team_members 映射到不存在的 `base.project_manager`（恒缺失但"审计组人员"仅 P2 不阻塞）、institution 只映射 name；V3 `mode_report_review.py` 与 report_qa.py 残留占位符扫描**只扫段落（kind=="p"）不扫表格单元格** → 表内【待补充】必然漏检；必备三表检查也只查标题段落
+3. **写作层**（author 写作审计信息表时）：team_members/cooperation 曾**硬编码旧 `【待补充】` 占位**，从不查 `ts_project_audit_user`；institution 取被审计单位字段（b.unit_name/b.address/b.contact_person/b.contact_phone），与"能源审计机构信息表"语义错位。pg_collector 虽查了 audit_users，但字段映射对不上（DB position/degree/qualifications → 生成器要 role/education/certification），且未接入 report_data
+4. **校验层**：data_check 只查 team_members 非空（占位恒通过）；V1 `mode_data_check.py` 把 team_members 映射到不存在的 `base.project_manager`（恒缺失但"审计组人员"仅 P2 不阻塞）、institution 只映射 name；V3 `mode_report_review.py` 与 report_qa.py 残留占位符扫描**只扫段落（kind=="p"）不扫表格单元格** → 表内旧 `【待补充】` 必然漏检；必备三表检查也只查标题段落
 
 排查方法：docx 表格反查 → `energy_audit_get_project` 看工具层返回 → 直连 PG 查四张表（ts_project_audit_user/ts_project_audited_user/ts_customer_info/ts_institution_project.audit_dept_name|person|tel）→ 对照写作层映射enerator 装配代码。修复治本：数据补录 + 模型加字段 + 装配查库 + 校验扫单元格。
 
 **数据源与字段映射（2026-09 用户确认）**：
 - 审计组名单 = `ts_project_audit_user`：position（职务，存"审计负责人/审计联络人/成员"）→报告"组内职务"列 role；degree→education、qualifications→certification、major→major
 - 配合人员名单 = `ts_project_audited_user`：group_position（组内职务，存"组长/联系人"）→role；department→dept、sex→gender、position（职务，存"主任/科长"）→position
-- 机构信息表 = `ts_register_dept`（注册单位表，dept_name=单位名称/address=详细地址；勿用 ts_register_info 被审计单位注册申请表）：名称/地址表取不到→**向用户提问**（勿静默【待补充】）；名称含"测试"字样时过滤（取 register_dept 同品牌"德诚"不含"测试"的最新记录）。负责人/联系方式**2026-09-02 用户确认"DB 数据为准"**：直接采用 `ts_institution_project.audit_dept_person/audit_dept_tel`（如吕晓晗/15628998185），不再强制向用户提问；register_info.contact/mobile 仅作提问预填参考，不覆盖 DB 项目值。audit_dept_name 常为测试值（"同方德诚测试公司-1"）→ 封面机构名须过滤"测试"字样（_resolve_auditor 回退正式名），但 audit_dept_person/tel 可能是真实人员，两者处理不同，勿一律当测试数据丢弃
+- 机构信息表 = `ts_register_dept`（注册单位表，dept_name=单位名称/address=详细地址；勿用 ts_register_info 被审计单位注册申请表）：名称/地址表取不到→**向用户提问**（勿静默使用 `【待补充数据】`）；名称含"测试"字样时过滤（取 register_dept 同品牌"德诚"不含"测试"的最新记录）。负责人/联系方式**2026-09-02 用户确认"DB 数据为准"**：直接采用 `ts_institution_project.audit_dept_person/audit_dept_tel`（如吕晓晗/15628998185），不再强制向用户提问；register_info.contact/mobile 仅作提问预填参考，不覆盖 DB 项目值。audit_dept_name 常为测试值（"同方德诚测试公司-1"）→ 封面机构名须过滤"测试"字样（_resolve_auditor 回退正式名），但 audit_dept_person/tel 可能是真实人员，两者处理不同，勿一律当测试数据丢弃
 - `system_users` 有审计员档案（degree/qualifications/major/is_audit）仅作学历/资质参考，**不是**名单数据源
 
 **列名陷阱**：ts_customer_info 列是 customer_name/contact/mobile（**无 name/contact_person/contact_phone**，按旧列名查直接 UndefinedColumn）；审计机构信息在 ts_institution_project.audit_dept_name/audit_dept_person/audit_dept_tel。

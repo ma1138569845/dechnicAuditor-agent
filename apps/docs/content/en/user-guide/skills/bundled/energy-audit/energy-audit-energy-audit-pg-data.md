@@ -4,7 +4,7 @@ sidebar_label: "Energy Audit Pg Data"
 description: "Query Dechnic energy-audit PG tables, codes, traps"
 ---
 
-{/* This page is auto-generated from the skill's SKILL.md by website/scripts/generate-skill-docs.py. Edit the source SKILL.md, not this page. */}
+<!-- This page is auto-generated from the skill's SKILL.md by apps/docs/scripts/generate-skill-docs.py. Edit the source SKILL.md, not this page. -->
 
 # Energy Audit Pg Data
 
@@ -86,7 +86,7 @@ conn.autocommit = True  # 必须！否则单条查询报错会 abort 整个事�
 | 数据异常登记 | ts_institution_energy_exception（`main_id`→能耗主表；`is_special` 是否特殊原因 / `exception_desc` 原因描述 / `exception_time` 年或月 / `tittle`+`value` 同比率）。**2026-10-13 接入第5章 5.2 异常说明**：口径 `is_special=1 且 exception_desc 非空`，不按 `anomaly_status`（0 无异常/1 存在异常/2 异常已修改）过滤 → 落 `energy_yearly[].anomalies` | main_id |
 | 计量表具 | ts_institution_energy_meter（电/水表数量、分项计量、计量深度） | customer_id |
 | 节能管理 | ts_institution_energy_saving（制度/奖项/改造记录） | customer_id |
-| 场景/人数 | ts_institution_scene。**用能人数四要素（2026-09-22 接线）**：`work_staff` 在岗员工 / `logistics_staff` 编外人员 / `clinic_num` **门诊人数** / `bed_num` 床位数 → 落 `base.work_staff`·`logistics_staff`·`clinic_num`·`beds_count`；**医疗机构用能人数 = 四者之和**（`pg_collector._pg_people_count`），其他机构类型仍取 `work_staff`。`flow_staff`（流动人员数量）已采集但**不计入**当前口径。**供暖口径 heat_pay_type/heat_price/measurement_price/heat_area/heat_day → 落 data.json 的 `metering.heat_*`**（2026-09-21 接线）；⚠️ heat_area/heat_day 常为 NULL | customer_id |
+| 场景/人数 | ts_institution_scene 按年度保存 `work_staff` 在岗员工 / `logistics_staff` 编外人员 / `clinic_num` 门诊人数 / `bed_num` 床位数。全部年度记录按年汇总落 `data.json → energy_yearly[].people_count`：医疗 = 四者之和，其他机构 = 在岗 + 编外；所选年同时落 `base` 分项。`flow_staff` 不计入。**供暖口径 heat_pay_type/heat_price/measurement_price/heat_area/heat_day → 落 data.json 的 `metering.heat_*`**；⚠️ heat_area/heat_day 常为 NULL | customer_id |
 | 供热面积 | **权威源 ts_institution_build.heat_area（每栋建筑供热面积，法院=24300 有值）**，非 scene.heat_area；指标计算供暖能耗定额时聚合 build.heat_area，缺失/全 0 时用建筑面积兑底（2026-09-02 用户确认） | customer_id |
 | 设备分类 | ts_institution_device_&#123;air,light,office,power,hygiene,hotwater,steam,special,other,td&#125; | customer_id |
 | 图片/附件 | **单位整体外观=ts_institution_scene.scene_img_id（2.1 段落后图2.1）**；建筑外观=ts_institution_build.build_img（2.2 每栋照可选）；电水表照片=ts_institution_energy_meter.device_img；**设备照片=设备分表 _img 列（device_img/system_img/tower_img/pump_img 等）**；**发票照片=ts_institution_energy_invoice（主表）+ ts_institution_energy_invoice_image（明细，record_id 关联，file_id→ts_attachment.group_id）**；计量台账=meter.ledger_files/year_files/month_files；管理制度/奖项=ts_institution_energy_saving.management_files/award_certificate | 均为 ts_attachment.group_id |
@@ -108,7 +108,7 @@ role/dept/name/gender/position），`pg_collector` 按上表映射组装即可�
 
 **审计机构信息（报告"能源审计机构信息表"：机构名称/地址/负责人/联系方式）**：
 - 名称/地址：ts_register_dept（dept_name/address），按 audit_dept_name 或
-  credit_code 匹配；取不到 → 向用户提问，勿静默【待补充】。名称含"测试"字样时
+  credit_code 匹配；取不到 → 向用户提问，勿静默【待补充数据】。名称含"测试"字样时
   过滤：取 register_info 同品牌（"德诚"）不含"测试"的最新记录（如"同方德诚(山东)"），
   且报告封面机构名走 _resolve_auditor 过滤"测试"回退正式名，勿原样输出测试名。
 - 负责人/联系方式：**2026-09-02 起按用户确认"DB 数据为准"**——直接采用
@@ -316,12 +316,12 @@ pg_collector 能耗段 `dt==4 and field=='electricity_kwh'` →
   indicators.py 系数 Layer1 全局查询会跨项目污染。全口径与修复链路见
   `energy-audit-core/references/coefficient-caliber.md`（权威单点）。
 - `ts_project_audit_user` / `ts_project_audited_user` **常为空**（项目未挂人员）
-  ——报告三张表【待补充】的首查位置；全库可能只有测试数据（如"张三/李四"
+  ——报告三张表【待补充数据】的首查位置；全库可能只有测试数据（如"张三/李四"
   挂在其他项目上），查不到不代表漏查，是业务未录入。
 - `system_users` 有审计员档案（degree/qualifications/major/is_audit），仅作
   学历/资质参考，**不是**审计组名单数据源。
 - author 写作层曾硬编码 team_members/cooperation 为
-  【待补充】占位、institution 取被审计单位字段（语义错位，应取审计机构
+  【待补充数据】占位、institution 取被审计单位字段（语义错位，应取审计机构
   信息）——生成报告前核对 audit_info_tables 装配，勿依赖其兜底。
 - **冲突消解禁止多数投票**：错误被复制进多个正式版本后（如 PL0401/0402 均错、
   仅草稿对），多数投票 2:1 必然选中错误值（烟台法院热力 2024/2025 两年均因此

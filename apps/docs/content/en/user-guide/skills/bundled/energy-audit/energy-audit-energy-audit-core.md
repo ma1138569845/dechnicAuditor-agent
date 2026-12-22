@@ -4,7 +4,7 @@ sidebar_label: "Energy Audit Core"
 description: "能源审计共享核心知识：报告族路由、全流程、8章结构、格式规范、三级兜底与地区定额对标"
 ---
 
-{/* This page is auto-generated from the skill's SKILL.md by website/scripts/generate-skill-docs.py. Edit the source SKILL.md, not this page. */}
+<!-- This page is auto-generated from the skill's SKILL.md by apps/docs/scripts/generate-skill-docs.py. Edit the source SKILL.md, not this page. -->
 
 # Energy Audit Core
 
@@ -62,7 +62,9 @@ datava 验证发现异常后写入 analysis_result.json（`anomalies[].confirmed
 
 唯一路由代码：`tools/energy_audit/report_family.py::resolve_report_family()`。
 公共建筑当前只接入山东、浙江；其他省份必须停止并说明，不得静默套用 DB33/T 或 DB37/T。
-山东公共建筑只有约束值、先进值二档；浙江公共机构使用约束值、基准值、引导值三档，两者不得混写。
+山东公共建筑只有约束值、先进值二档；浙江公共机构使用约束值、基准值、引导值三档。
+浙江公共建筑饭店的 760 原表 3级/2级/1级在报告层对应约束值/基准值/引导值，
+评价采用公共机构四档逻辑；跨省、跨族的档位不得混写。
 
 ## 公共机构能源审计报告章节结构
 

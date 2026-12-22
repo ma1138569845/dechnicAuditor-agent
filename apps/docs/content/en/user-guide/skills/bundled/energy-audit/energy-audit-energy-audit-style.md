@@ -4,7 +4,7 @@ sidebar_label: "Energy Audit Style"
 description: "能源审计报告写作风格规则包：跨章论证链、句法、评价短语、防抄三闸门"
 ---
 
-{/* This page is auto-generated from the skill's SKILL.md by website/scripts/generate-skill-docs.py. Edit the source SKILL.md, not this page. */}
+<!-- This page is auto-generated from the skill's SKILL.md by apps/docs/scripts/generate-skill-docs.py. Edit the source SKILL.md, not this page. -->
 
 # Energy Audit Style
 
@@ -71,7 +71,7 @@ The following is the complete skill definition that Hermes loads when this skill
    定性判断（"明显偏高"必须跟上对比依据）。
 4. **问题从数据推断**：第4章计量问题、第7章现状问题只能从本项目
    metering/equipment/energy 字段推断，禁止罗列通用问题凑数。
-5. **缺失即占位**：【待补充】/【待核验】/【待核实】三占位语义见
+5. **缺失即占位**：【待补充数据】/【待核验】/【待核实】三占位语义见
    `rules.md`，禁止用编造内容填补。
 6. **防抄三闸门**：仿写参考报告时，事实层、句法层、查重层三道闸全部通过才
    算合格（见 `rules.md`）。

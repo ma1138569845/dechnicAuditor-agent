@@ -69,6 +69,29 @@
   }
 }
 
+/* Swap the cyanotype's hue, then soften the pigment without lifting the
+   shadows. Keep the original plates for default blue and the monochrome engravings. */
+:root.dark[data-shell='portal'][data-portal-accent]:not([data-custom-skin]) {
+  --artwork-ink: linear-gradient(color-mix(in srgb, var(--portal-raw-gray) 30%, transparent)),
+    linear-gradient(var(--portal-raw-accent));
+  --artwork-ink-blend: saturation, hue;
+
+  &:not([data-artwork-dark='none'], [data-artwork-dark='vanilla'], [data-artwork-dark='karborn']) {
+    --artwork-over: var(--artwork-ink);
+    --artwork-over-blend: var(--artwork-ink-blend);
+  }
+
+  &[data-artwork-dark='angel'] {
+    --artwork-over: var(--artwork-angel-veil), var(--artwork-ink);
+    --artwork-over-blend: normal, var(--artwork-ink-blend);
+  }
+
+  & .discovery-artwork:not([data-artwork='none'], [data-artwork='vanilla'], [data-artwork='karborn']) {
+    background-image: var(--artwork-ink), var(--discovery-artwork-image);
+    background-blend-mode: var(--artwork-ink-blend), normal;
+  }
+}
+
 /* ── The artworks ─────────────────────────────────────────────────────────────────────────── */
 
 /* The launch artworks keep their Figma ground colours, but every one of them now paints the
@@ -153,7 +176,8 @@
 /* ── Thumbnails ("Make it yours" 18695:18095) ─────────────────────────────────────────────── */
 
 /* Each artwork's card in the first-time splash's picker (app/discovery/make-it-yours.tsx) shows the
-   custom brand mark, centred on the card's fill by discovery.css. */
+   custom brand mark, centred on the card's fill by discovery.css. Upstream's per-artwork 2x
+   thumbnails do not apply: every card draws the same fork mark. */
 :root[data-shell='portal'] .discovery-artwork {
   --discovery-artwork-image: url('../../assets/dechnic-artwork.png');
 }

@@ -16,10 +16,11 @@ import { displayPath } from '@/lib/display-path'
 import { ArrowUpRight, ChevronRight, FolderOpen, Globe } from '@/lib/icons'
 import { normalizeOrLocalPreviewTarget } from '@/lib/local-preview'
 import { cn } from '@/lib/utils'
+import { useReplyAwaitingContinuation } from '@/store/paused-replies'
+import { revealReview } from '@/store/review'
 import { revealFile } from '@/store/file-actions'
 import { notifyError } from '@/store/notifications'
 import { openPreview } from '@/store/preview'
-import { revealReview } from '@/store/review'
 
 import type { ChangedFile } from './changed-files'
 
@@ -61,6 +62,12 @@ export const ChangedFilesCard: FC<{
   // Review THIS surface's repo: a tile transcript pins the pane to the tile's
   // worktree; the primary passes null (follow the active session, as before).
   const view = useSessionView()
+  // An interim message can settle while this session is still working.
+  // Match the activity indicator, including in a background tile.
+  const busy = useStore(view.$busy)
+  // A reply paused for an automatic continuation is idle but not done: it reads
+  // "Continuing…" (StoppedNotice), and the continuation may edit more files.
+  const paused = useReplyAwaitingContinuation(useStore(view.$storedId), useStore(view.$runtimeId))
   const viewCwd = useStore(view.$cwd)
   const scopeCwd = view.kind === 'primary' ? null : viewCwd || null
   const composerScope = useComposerScope()
@@ -113,7 +120,7 @@ export const ChangedFilesCard: FC<{
   // Router-dependent half lives in its own child (see ViewAllArtifactsAction).
   const canExpand = !expanded && files.length > PREVIEW_COUNT
 
-  if (files.length === 0) {
+  if (busy || paused || files.length === 0) {
     return null
   }
 

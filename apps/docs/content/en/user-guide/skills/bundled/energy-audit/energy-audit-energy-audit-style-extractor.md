@@ -4,7 +4,7 @@ sidebar_label: "Energy Audit Style Extractor"
 description: "从样板能源审计报告提取写作逻辑与风格，编译进 energy-audit-style 规则包"
 ---
 
-{/* This page is auto-generated from the skill's SKILL.md by website/scripts/generate-skill-docs.py. Edit the source SKILL.md, not this page. */}
+<!-- This page is auto-generated from the skill's SKILL.md by apps/docs/scripts/generate-skill-docs.py. Edit the source SKILL.md, not this page. -->
 
 # Energy Audit Style Extractor
 

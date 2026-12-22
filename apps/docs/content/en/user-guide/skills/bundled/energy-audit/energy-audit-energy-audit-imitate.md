@@ -4,7 +4,7 @@ sidebar_label: "Energy Audit Imitate"
 description: "Imitate same-type energy-audit reports into Word"
 ---
 
-{/* This page is auto-generated from the skill's SKILL.md by website/scripts/generate-skill-docs.py. Edit the source SKILL.md, not this page. */}
+<!-- This page is auto-generated from the skill's SKILL.md by apps/docs/scripts/generate-skill-docs.py. Edit the source SKILL.md, not this page. -->
 
 # Energy Audit Imitate
 

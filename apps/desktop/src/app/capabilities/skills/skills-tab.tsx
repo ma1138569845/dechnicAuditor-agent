@@ -167,6 +167,16 @@ function ScopedSkillsTab({
 
   const controlsDisabled = busy || installedPending || Boolean(installedError)
 
+  const enabledSwitch = (skill: SkillInfo) => (
+    <CatalogSwitch
+      aria-label={skill.name}
+      checked={skill.enabled}
+      disabled={controlsDisabled}
+      onCheckedChange={enabled => void applyEnabled([skill], enabled)}
+      size="xs"
+    />
+  )
+
   // Bulk always means the whole profile, never just a search/filter result.
   const bulkSwitch: ListStripMenuToggle = {
     checked: skills.length > 0 && skills.every(skill => skill.enabled),
@@ -534,15 +544,7 @@ function ScopedSkillsTab({
                   <Lock className="size-3.5" />
                 </span>
               )}
-              {agentControls && (
-                <CatalogSwitch
-                  aria-label={skill.name}
-                  checked={skill.enabled}
-                  disabled={controlsDisabled}
-                  onCheckedChange={enabled => void applyEnabled([skill], enabled)}
-                  size="xs"
-                />
-              )}
+              {agentControls && enabledSwitch(skill)}
             </span>
           )
         }}
@@ -586,6 +588,7 @@ function ScopedSkillsTab({
             </>
           )
         }}
+        renderManagedToggle={agentControls ? enabledSwitch : undefined}
         skills={skills}
       />
       {archiveTarget && (

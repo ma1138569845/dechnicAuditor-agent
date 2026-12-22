@@ -89,6 +89,7 @@ import { resolveTargetSessionId } from './resolve-target-session'
 import { desktopReadCommandHandlers } from './slash-desktop-commands'
 import { createSlashMessage, type SlashAttachmentSync } from './slash-message'
 import { sessionCommandHandlers } from './slash-session-commands'
+import { stopInterruptParams } from './stop-turn'
 import { captureSubmissionDestination } from './submission-destination'
 import {
   type GatewayRequest,
@@ -664,6 +665,7 @@ export function useSlashCommand(deps: SlashCommandDeps) {
           // invocation the gateway projected, or one read from the payload
           // when the backend is older than this app.
           const displayText = dispatchDisplayText(dispatch, message)
+          const goalResume = dispatch.type === 'send' ? dispatch.goalResume : undefined
 
           // Gate on the TARGET session's own busy state, not the foreground
           // view's — see isTargetSessionBusy. `busyRef` mirrors whatever chat
@@ -686,12 +688,13 @@ export function useSlashCommand(deps: SlashCommandDeps) {
               ? 'idle'
               : queueKickoffIfSessionBusy({
                   displayText,
+                  goalResume,
                   foregroundBusy: busyRef.current,
-                attachments: ctx.attachments,
-                id: submissionId,
-                sessionId,
-                storedSessionId,
-                text: message
+                  attachments: ctx.attachments,
+                  id: submissionId,
+                  sessionId,
+                  storedSessionId,
+                  text: message
               })
 
           if (queued !== 'idle') {
@@ -723,6 +726,7 @@ export function useSlashCommand(deps: SlashCommandDeps) {
             sessionId,
             storedSessionId,
             displayText,
+            goalResume,
             submission_id: submissionId,
             destination,
             skillIntentTicket
@@ -923,7 +927,8 @@ export function useSlashCommand(deps: SlashCommandDeps) {
             ;({ sessionId: stopSessionId } = await withSessionNotFoundResume(
               initialSessionId,
               storedSessionId,
-              liveId => requestGateway('session.interrupt', { session_id: liveId }),
+              liveId =>
+                requestGateway('session.interrupt', stopInterruptParams(liveId, [storedSessionId, initialSessionId], 'slash')),
               {
                 requestGateway,
                 onRecovered: recoveredId => {
@@ -1156,7 +1161,7 @@ export function useSlashCommand(deps: SlashCommandDeps) {
             // the new history (mergeCompressedTranscript).
             if (Array.isArray(result?.messages)) {
               updateSessionState(
-                sessionId,
+                  sessionId,
                 state => ({
                   ...state,
                   messages: mergeCompressedTranscript(toChatMessages(result.messages!), state.messages)
