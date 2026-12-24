@@ -336,9 +336,6 @@ module.exports = {
     synopsis: light
       ? 'Remote-only desktop client for 智能审 Agent.'
       : 'Native desktop shell for 智能审 Agent.',
-    target: ['AppImage']
-      ? 'Remote-only desktop client for Hermes Agent.'
-      : 'Native desktop shell for Hermes Agent.',
     target: ['AppImage'],
     // The packaged AppImage updater reads the app-update.yml generated from this.
     // Cloudflare R2 rejects multipart Range requests with HTTP 400, which otherwise
