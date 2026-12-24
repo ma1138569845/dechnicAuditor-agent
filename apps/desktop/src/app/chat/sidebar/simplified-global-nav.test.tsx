@@ -82,8 +82,10 @@ it.each([
   [en.profiles.title, '/profiles'],
   [CONNECTIONS, '/connections'],
   ['DechnicAuditor Market', '/capabilities'],
+  [en.sidebar.nav.knowledge, '/knowledge'],
   [en.simplifiedAgents.library, '/artifacts'],
-  [en.cron.title, '/cron']
+  [en.cron.title, '/cron'],
+  [en.sidebar.nav.office, '/office']
 ])('opens %s using its existing destination', (label, route) => {
   const navigate = mount()
   fireEvent.click(screen.getByRole('button', { name: label }))
@@ -132,8 +134,10 @@ it('keeps the default destinations in order when Inbox is unavailable', () => {
     en.profiles.title,
     CONNECTIONS,
     'DechnicAuditor Market',
+    en.sidebar.nav.knowledge,
     en.simplifiedAgents.library,
-    en.cron.title
+    en.cron.title,
+    en.sidebar.nav.office
   ])
   expect(screen.getByRole('button', { name: CONNECTIONS }).querySelector('.codicon-symbol-misc')).toBeTruthy()
   expect(screen.getByRole('button', { name: 'DechnicAuditor Market' }).querySelector('.codicon-plug')).toBeTruthy()

@@ -179,6 +179,8 @@ it('applies nav preferences to the rail’s core destinations as classic does to
       // Connections and Hermes Market both host setup surfaces; Hermes Market is never hidden.
       'Connections',
       'DechnicAuditor Market',
+      en.sidebar.nav.knowledge,
+      en.sidebar.nav.office,
       en.commandCenter.settings
     ])
     act(dispose)
@@ -187,8 +189,10 @@ it('applies nav preferences to the rail’s core destinations as classic does to
       en.profiles.title,
       'Connections',
       'DechnicAuditor Market',
+      en.sidebar.nav.knowledge,
       en.simplifiedAgents.library,
       en.cron.title,
+      en.sidebar.nav.office,
       en.commandCenter.settings
     ])
   } finally {

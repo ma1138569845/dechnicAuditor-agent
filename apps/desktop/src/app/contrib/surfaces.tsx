@@ -333,6 +333,9 @@ export const ChatRoutesSurface = memo(function ChatRoutesSurface({ actions }: { 
         element={page(<ArtifactsView setStatusbarItemGroup={setStatusbarItemGroup} />, 'library')}
         path="artifacts"
       />
+      <Route element={page(<KnowledgeView />, 'page')} path="knowledge" />
+      <Route element={page(<KnowledgeView />, 'page')} path="knowledge/:kbId" />
+      <Route element={page(<OfficeView />, 'page')} path="office" />
       <Route element={page(<InboxView />, 'page')} path="inbox" />
       <Route element={page(<DesignSystemView />, 'page')} path="design-system" />
       <Route element={null} path="agents" />

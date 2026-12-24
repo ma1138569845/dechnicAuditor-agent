@@ -65,7 +65,9 @@ import {
   CONNECTIONS_ROUTE,
   CRON_ROUTE,
   isOverlayView,
+  KNOWLEDGE_ROUTE,
   NEW_CHAT_ROUTE,
+  OFFICE_ROUTE,
   PROFILES_ROUTE,
   sessionRoute,
   SETTINGS_ROUTE
@@ -873,6 +875,18 @@ export function SimplifiedGlobalNav({ onNavigate, footer }: SimplifiedGlobalNavP
       metric: 'ia.rail.capabilities',
       spot: null
     },
+    // FORK: the knowledge base is this product's own surface, so the rail keeps it
+    // beside the other setup destinations.
+    {
+      id: 'knowledge',
+      label: t.sidebar.nav.knowledge,
+      icon: 'book',
+      area: 'knowledge',
+      route: KNOWLEDGE_ROUTE,
+      active: view === 'knowledge',
+      metric: undefined,
+      spot: undefined
+    },
     {
       id: 'artifacts',
       label: t.simplifiedAgents.library,
@@ -892,6 +906,17 @@ export function SimplifiedGlobalNav({ onNavigate, footer }: SimplifiedGlobalNavP
       route: CRON_ROUTE,
       active: view === 'cron',
       metric: 'ia.rail.cron',
+      spot: undefined
+    },
+    // FORK: Office preview stays on the rail, matching the classic sidebar row.
+    {
+      id: 'office',
+      label: t.sidebar.nav.office,
+      icon: 'organization',
+      area: 'office',
+      route: OFFICE_ROUTE,
+      active: view === 'office',
+      metric: undefined,
       spot: undefined
     }
   ] as const
