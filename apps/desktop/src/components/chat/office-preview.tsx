@@ -41,6 +41,24 @@ export type OfficeKind = 'docx' | 'xlsx' | 'pptx'
 
 type OfficePreviewMode = 'html' | 'iframe'
 
+const AI_TOOLBAR_APPROX_WIDTH = 96
+const AI_TOOLBAR_APPROX_HEIGHT = 40
+const AI_TOOLBAR_VIEWPORT_MARGIN = 6
+
+/** Approximate anchor near the pointer's mouse-up position, clamped on-screen. */
+function cursorAnchoredToolbar(point: { x: number; y: number }) {
+  return {
+    anchorX: Math.min(
+      Math.max(AI_TOOLBAR_VIEWPORT_MARGIN, point.x + 10),
+      Math.max(AI_TOOLBAR_VIEWPORT_MARGIN, window.innerWidth - AI_TOOLBAR_APPROX_WIDTH - AI_TOOLBAR_VIEWPORT_MARGIN)
+    ),
+    anchorY: Math.min(
+      Math.max(AI_TOOLBAR_VIEWPORT_MARGIN, point.y + 14),
+      Math.max(AI_TOOLBAR_VIEWPORT_MARGIN, window.innerHeight - AI_TOOLBAR_APPROX_HEIGHT - AI_TOOLBAR_VIEWPORT_MARGIN)
+    )
+  }
+}
+
 export interface OfficeAiEditSelection {
   anchorX: number
   anchorY: number
@@ -437,6 +455,9 @@ export const OfficePreview = memo(function OfficePreview({
       }
     }
 
+    let alive = true
+    let selectionSequence = 0
+
     const handleMessage = (event: MessageEvent) => {
       const data = event.data
 
@@ -468,24 +489,53 @@ export const OfficePreview = memo(function OfficePreview({
       if (typeof data.text === 'string' && data.text) {
         // Prefer the anchor reported by the OnlyOffice shell: shell-viewport
         // coordinates of the editor's document-area top-centre (the DS exposes
-        // no selection coordinates to plugins in Community Edition, so the shell
-        // measures its editor iframe and sends this best-effort position).
-        // Translate it into desktop viewport space by adding this iframe's own
-        // offset. When the shell couldn't measure it omits anchorX/anchorY and
-        // we fall back to the same default below.
+        // no selection coordinates to plugins in Community Edition). Translate
+        // it into desktop viewport space by adding this iframe's own offset.
+        // When the shell couldn't measure it omits anchorX/anchorY and we fall
+        // back to the same default below.
         const rect = container.getBoundingClientRect()
-
-        if (typeof data.anchorX === 'number' && typeof data.anchorY === 'number') {
+        const fallbackAnchor =
+          typeof data.anchorX === 'number' && typeof data.anchorY === 'number'
+            ? {
+                anchorX: rect.left + data.anchorX,
+                anchorY: rect.top + data.anchorY
+              }
+            : defaultAnchor()
+        const token = ++selectionSequence
+        const emit = (anchor: { anchorX: number; anchorY: number }) => {
           onAiEditSelection({
-            anchorX: rect.left + data.anchorX,
-            anchorY: rect.top + data.anchorY,
+            ...anchor,
             mouseUp: data.mouseUp,
             selectedText: data.text
           })
+        }
+        const getCursorPosition = window.hermesDesktop?.getCursorPosition
+
+        // A mouse-up in the OnlyOffice editor is the one point where the
+        // desktop process can still observe the pointer: the cursor is at the
+        // end of the freshly selected text. Anchor the pill there, clamped
+        // inside the viewport, instead of pinning it to the document-area top.
+        if (data.mouseUp && typeof getCursorPosition === 'function') {
+          void getCursorPosition()
+            .then(point => {
+              if (!alive || token !== selectionSequence) {
+                return
+              }
+
+              emit(point ? cursorAnchoredToolbar(point) : fallbackAnchor)
+            })
+            .catch(() => {
+              if (!alive || token !== selectionSequence) {
+                return
+              }
+
+              emit(fallbackAnchor)
+            })
         } else {
-          onAiEditSelection({ ...defaultAnchor(), mouseUp: data.mouseUp, selectedText: data.text })
+          emit(fallbackAnchor)
         }
       } else if (!aiPrompting || data.mouseUp) {
+        selectionSequence += 1
         // An empty report dismisses the collapsed pill. While the prompt box is
         // open, only a mouseUp-driven empty (a real click on empty space / the
         // ribbon) dismisses — a no-selection poll is suppressed so the typed
@@ -529,6 +579,8 @@ export const OfficePreview = memo(function OfficePreview({
     }
 
     return () => {
+      alive = false
+      selectionSequence += 1
       window.removeEventListener('message', handleMessage)
 
       if (pollTimer !== null) {

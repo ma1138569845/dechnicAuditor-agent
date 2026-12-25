@@ -1248,6 +1248,15 @@ if (IS_WINDOWS || process.platform === 'linux') {
 
 ipcMain.handle('hermes:get-remote-display-reason', () => REMOTE_DISPLAY_REASON)
 ipcMain.handle('hermes:embed-host:origin', () => embedHostOrigin())
+ipcMain.handle('hermes:pointer:window-point', event => {
+  const win = BrowserWindow.fromWebContents(event.sender)
+
+  if (!win) {
+    return null
+  }
+
+  return cursorPointInWindow(screen.getCursorScreenPoint(), win.getContentBounds(), win.webContents.getZoomFactor())
+})
 
 // Keep the renderer's PROCESS priority normal while its windows are hidden —
 // a deprioritized renderer streams a live answer visibly slower once the
@@ -1700,6 +1709,17 @@ const MEDIA_MIME_TYPES = {
 
 const PREVIEW_HTML_EXTENSIONS = new Set(['.html', '.htm'])
 const PREVIEW_PDF_EXTENSIONS = new Set(['.pdf'])
+// Office document preview kinds. Kept in sync with OFFICE_EXTENSIONS in
+// src/lib/local-preview.ts — the main process classifies local files here and
+// the renderer only mounts OfficePreview when previewKind === 'office'.
+const PREVIEW_OFFICE_KIND: Record<string, 'docx' | 'pptx' | 'xlsx'> = {
+  '.doc': 'docx',
+  '.docx': 'docx',
+  '.ppt': 'pptx',
+  '.pptx': 'pptx',
+  '.xls': 'xlsx',
+  '.xlsx': 'xlsx'
+}
 const PREVIEW_WATCH_DEBOUNCE_MS = 120
 const TEXT_PREVIEW_MAX_BYTES = 8 * 1024 * 1024
 
@@ -5488,7 +5508,18 @@ async function previewFileTarget(rawTarget: string, baseDir: string, automatic: 
   const isHtml = PREVIEW_HTML_EXTENSIONS.has(ext)
   const isImage = mimeType.startsWith('image/')
   const isPdf = PREVIEW_PDF_EXTENSIONS.has(ext) || mimeType === 'application/pdf'
-  const previewKind = isHtml ? 'html' : isImage ? 'image' : isPdf ? 'pdf' : metadata.binary ? 'binary' : 'text'
+  const officeKind = PREVIEW_OFFICE_KIND[ext]
+  const previewKind = isHtml
+    ? 'html'
+    : isImage
+      ? 'image'
+      : isPdf
+        ? 'pdf'
+        : officeKind
+          ? 'office'
+          : metadata.binary
+            ? 'binary'
+            : 'text'
 
   return {
     binary: metadata.binary,
@@ -5498,6 +5529,7 @@ async function previewFileTarget(rawTarget: string, baseDir: string, automatic: 
     label: path.basename(resolved),
     language: PREVIEW_LANGUAGE_BY_EXT[ext] || 'text',
     mimeType,
+    officeKind,
     path: resolved,
     previewKind,
     source: raw,

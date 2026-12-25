@@ -50,6 +50,31 @@ describe('persisted preview migration', () => {
     expect(restored?.target.previewKind).toBe('binary')
   })
 
+  it('upgrades a pre-Office binary docx tab to office with its kind', () => {
+    const source = 'D:\\projects\\南区AB座\\南区AB座能源审计报告.docx'
+
+    const [restored] = decodePreviewTabs(
+      JSON.stringify([
+        {
+          id: `file:${encodeURI(`file:///${source}`)}`,
+          target: {
+            binary: true,
+            kind: 'file',
+            label: '南区AB座能源审计报告.docx',
+            large: true,
+            path: source,
+            previewKind: 'binary',
+            source,
+            url: `file:///${source.replace(/\\/g, '/')}`
+          }
+        }
+      ])
+    )
+
+    expect(restored?.target.previewKind).toBe('office')
+    expect(restored?.target.officeKind).toBe('docx')
+  })
+
   it.each(['report.pdf#notes', 'report.pdf?draft'])('treats %s as a literal filesystem path', sourceName => {
     const source = `/work/${sourceName}`
 

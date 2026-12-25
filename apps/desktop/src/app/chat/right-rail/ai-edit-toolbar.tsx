@@ -1,4 +1,5 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 import { Codicon } from '@/components/ui/codicon'
 import { useI18n } from '@/i18n'
@@ -111,12 +112,12 @@ export function AiEditToolbar({ anchor, onDismiss, onPromptingChange, onSubmit }
   const boxX = Math.min(anchor.x, Math.max(0, window.innerWidth - 324))
   const boxY = Math.min(anchor.y, Math.max(0, window.innerHeight - 64))
 
-  return (
+  const toolbar = (
     <div
-      ref={rootRef}
       className="fixed z-50"
       data-slot="ai-edit-toolbar"
       onContextMenu={event => event.preventDefault()}
+      ref={rootRef}
       style={{ left: prompting ? boxX : anchor.x, top: prompting ? boxY : anchor.y }}
     >
       {prompting ? (
@@ -163,4 +164,10 @@ export function AiEditToolbar({ anchor, onDismiss, onPromptingChange, onSubmit }
       )}
     </div>
   )
+
+  // The right rail uses `contain: layout style` on its pane wrapper, which
+  // makes that wrapper the containing block for `position: fixed` descendants.
+  // Anchors are viewport coordinates, so portal out to body to keep fixed
+  // positioning viewport-relative (same as other floating surfaces).
+  return createPortal(toolbar, document.body)
 }

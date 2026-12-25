@@ -20,7 +20,8 @@ import {
   classifyLocalPreviewFile,
   fileBasename,
   fileExtension,
-  isRenamedDescendantPath
+  isRenamedDescendantPath,
+  officeKindForFile
 } from '@/lib/preview-file-target'
 import { readJson, writeKey } from '@/lib/storage'
 import { normalize } from '@/lib/text'
@@ -186,11 +187,23 @@ export function decodePreviewTabs(raw: string): PreviewTab[] {
 
 function parseTabList(parsed: unknown): PreviewTab[] {
   const pdfUpgraded = (Array.isArray(parsed) ? parsed.filter(isPreviewTab) : [])
-    .map(tab =>
-      isPdfFileTarget(tab.target) && tab.target.previewKind === 'binary'
-        ? { ...tab, target: { ...tab.target, previewKind: 'pdf' as const } }
-        : tab
-    )
+    .map(tab => {
+      if (tab.target.kind !== 'file' || tab.target.previewKind !== 'binary') {
+        return tab
+      }
+
+      if (isPdfFileTarget(tab.target)) {
+        return { ...tab, target: { ...tab.target, previewKind: 'pdf' as const } }
+      }
+
+      const officeKind = officeKindForFile(tab.target.path || tab.target.source || tab.target.url)
+
+      if (officeKind) {
+        return { ...tab, target: { ...tab.target, officeKind, previewKind: 'office' as const } }
+      }
+
+      return tab
+    })
     // Drop tombstoned file tabs (a previous session confirmed the file is
     // gone). Keeping them would re-probe a known-dead path on every boot.
     .filter(tab => !tab.target.missing)

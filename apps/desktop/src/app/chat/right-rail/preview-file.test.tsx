@@ -57,7 +57,9 @@ vi.mock('@/hermes', async importOriginal => {
   }
 })
 
-const slot = (container: HTMLElement, name: string) => container.querySelector(`[data-slot="${name}"]`)
+const slot = (container: HTMLElement, name: string) =>
+  container.querySelector(`[data-slot="${name}"]`) ??
+  container.ownerDocument.querySelector(`[data-slot="${name}"]`)
 
 // The load is async PAST the mocked read — `readTextPreview` wraps it and the
 // component only lands `state.text` (which gates the read view) a few awaits

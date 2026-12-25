@@ -3,6 +3,14 @@ import { isWindowsAbsolutePath } from '@/lib/path-compare'
 const HTML_EXTENSIONS = new Set(['.htm', '.html'])
 const IMAGE_EXTENSIONS = new Set(['.bmp', '.gif', '.jpeg', '.jpg', '.png', '.svg', '.webp'])
 const PDF_EXTENSIONS = new Set(['.pdf'])
+const OFFICE_EXTENSIONS: Record<string, 'docx' | 'pptx' | 'xlsx'> = {
+  '.doc': 'docx',
+  '.docx': 'docx',
+  '.ppt': 'pptx',
+  '.pptx': 'pptx',
+  '.xls': 'xlsx',
+  '.xlsx': 'xlsx'
+}
 
 const LANGUAGE_BY_EXT: Record<string, string> = {
   '.c': 'c',
@@ -59,16 +67,31 @@ export function fileExtension(value: string): string {
 export function classifyLocalPreviewFile(path: string): {
   label: string
   language: string
+  officeKind?: 'docx' | 'pptx' | 'xlsx'
   previewKind: 'html' | 'image' | 'office' | 'pdf' | 'text'
 } {
   const ext = fileExtension(path)
-  const previewKind = HTML_EXTENSIONS.has(ext) ? 'html' : IMAGE_EXTENSIONS.has(ext) ? 'image' : PDF_EXTENSIONS.has(ext) ? 'pdf' : 'text'
+  const officeKind = OFFICE_EXTENSIONS[ext]
+  const previewKind = HTML_EXTENSIONS.has(ext)
+    ? 'html'
+    : IMAGE_EXTENSIONS.has(ext)
+      ? 'image'
+      : PDF_EXTENSIONS.has(ext)
+        ? 'pdf'
+        : officeKind
+          ? 'office'
+          : 'text'
 
   return {
     label: fileBasename(path),
     language: LANGUAGE_BY_EXT[ext] || 'text',
+    ...(officeKind ? { officeKind } : {}),
     previewKind
   }
+}
+
+export function officeKindForFile(path: string): 'docx' | 'pptx' | 'xlsx' | undefined {
+  return OFFICE_EXTENSIONS[fileExtension(path)]
 }
 
 /** True when `candidatePath` is a descendant of `renamedDirPath` using the path

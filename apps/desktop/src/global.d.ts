@@ -97,6 +97,8 @@ declare global {
       getProfileRoutes: (profiles: string[], connectionId?: string) => Promise<DesktopPluginProfileRoute[]>
       // Loopback origin serving the YouTube player wrapper (packaged file:// renderer).
       getEmbedHostOrigin?: () => Promise<string>
+      /** Current OS cursor in this window's CSS viewport pixels, or null when outside the window. */
+      getCursorPosition?: () => Promise<{ x: number; y: number } | null>
       relayOwnerId?: () => Promise<string>
       // Reconnect-after-wake recovery: liveness-probe the cached PRIMARY backend
       // and drop it if a remote one has gone unreachable, so the next

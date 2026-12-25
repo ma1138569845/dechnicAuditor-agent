@@ -70,6 +70,8 @@ contextBridge.exposeInMainWorld('hermesDesktop', {
   getConnection: (profile, opts) => ipcRenderer.invoke('hermes:connection', profile, opts).then(unwrapCloudSignInIpc),
   // Loopback origin that hosts YouTube's player for the file:// renderer.
   getEmbedHostOrigin: () => ipcRenderer.invoke('hermes:embed-host:origin'),
+  // Current OS cursor in this window's CSS viewport pixels, or null outside it.
+  getCursorPosition: () => ipcRenderer.invoke('hermes:pointer:window-point'),
   // Registry-scoped backend resolution: { connectionId, profile } → descriptor.
   getConnectionFor: payload => ipcRenderer.invoke('hermes:connection:for', payload).then(unwrapCloudSignInIpc),
   getProfileRoutes: (profiles, connectionId) =>

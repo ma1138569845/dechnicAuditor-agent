@@ -443,6 +443,92 @@ describe('OfficePreview', () => {
     expect(selection.mouseUp).toBe(true)
   })
 
+  it('anchors a mouse-up OnlyOffice selection near the desktop cursor', async () => {
+    vi.mocked(startOfficePreview).mockResolvedValue({
+      url: 'http://127.0.0.1:39099/onlyoffice?file_id=oo_1',
+      engine: 'onlyoffice',
+      preview_base_url: 'http://127.0.0.1:39099'
+    })
+    vi.mocked(readDesktopFileDataUrl).mockResolvedValue(FAKE_DATA_URL)
+
+    const getCursorPosition = vi.fn(async () => ({ x: 200, y: 150 }))
+    vi.stubGlobal('hermesDesktop', { getCursorPosition })
+
+    const onAiEditSelection = vi.fn()
+    const { container } = renderOffice('docx', { onAiEditSelection })
+
+    await waitFor(() => {
+      expect(container.querySelector('iframe')).toBeTruthy()
+    })
+
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        data: {
+          type: 'office-ai-selection',
+          text: 'selected text',
+          anchorX: 427.4,
+          anchorY: 182.2,
+          mouseUp: true
+        },
+        origin: 'http://127.0.0.1:39099'
+      })
+    )
+
+    await waitFor(() => {
+      expect(onAiEditSelection).toHaveBeenCalledTimes(1)
+    })
+
+    const selection = onAiEditSelection.mock.calls[0][0] as OfficeAiEditSelection
+
+    expect(getCursorPosition).toHaveBeenCalledTimes(1)
+    expect(selection.selectedText).toBe('selected text')
+    expect(selection.mouseUp).toBe(true)
+    expect(selection.anchorX).toBe(210)
+    expect(selection.anchorY).toBe(164)
+  })
+
+  it('falls back to the shell anchor when the cursor is outside the window', async () => {
+    vi.mocked(startOfficePreview).mockResolvedValue({
+      url: 'http://127.0.0.1:39099/onlyoffice?file_id=oo_1',
+      engine: 'onlyoffice',
+      preview_base_url: 'http://127.0.0.1:39099'
+    })
+    vi.mocked(readDesktopFileDataUrl).mockResolvedValue(FAKE_DATA_URL)
+
+    const getCursorPosition = vi.fn(async () => null)
+    vi.stubGlobal('hermesDesktop', { getCursorPosition })
+
+    const onAiEditSelection = vi.fn()
+    const { container } = renderOffice('docx', { onAiEditSelection })
+
+    await waitFor(() => {
+      expect(container.querySelector('iframe')).toBeTruthy()
+    })
+
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        data: {
+          type: 'office-ai-selection',
+          text: 'selected text',
+          anchorX: 427.4,
+          anchorY: 182.2,
+          mouseUp: true
+        },
+        origin: 'http://127.0.0.1:39099'
+      })
+    )
+
+    await waitFor(() => {
+      expect(onAiEditSelection).toHaveBeenCalledTimes(1)
+    })
+
+    const selection = onAiEditSelection.mock.calls[0][0] as OfficeAiEditSelection
+
+    expect(getCursorPosition).toHaveBeenCalledTimes(1)
+    expect(selection.anchorX).toBe(427.4)
+    expect(selection.anchorY).toBe(182.2)
+  })
+
   it('clears AI selection when postMessage reports no selection', async () => {
     vi.mocked(startOfficePreview).mockResolvedValue({
       url: 'http://127.0.0.1:39099/onlyoffice?file_id=oo_1',

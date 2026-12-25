@@ -5,7 +5,8 @@ import { I18nProvider } from '@/i18n'
 
 import { AiEditToolbar } from './ai-edit-toolbar'
 
-const slot = (container: HTMLElement, name: string) => container.querySelector(`[data-slot="${name}"]`)
+const slot = (container: HTMLElement, name: string) =>
+  container.ownerDocument.querySelector(`[data-slot="${name}"]`)
 
 function renderToolbar({ onSubmit = vi.fn(), onDismiss = vi.fn(), onPromptingChange = vi.fn() } = {}) {
   const rendered = render(
@@ -105,5 +106,21 @@ describe('AiEditToolbar', () => {
     unmount()
 
     expect(onPromptingChange).toHaveBeenLastCalledWith(false)
+  })
+
+  it('portals out of a contained pane so fixed coordinates stay viewport-relative', () => {
+    const { container } = render(
+      <div style={{ contain: 'layout style' }}>
+        <I18nProvider configClient={null}>
+          <AiEditToolbar anchor={{ x: 10, y: 20 }} onDismiss={vi.fn()} onSubmit={vi.fn()} />
+        </I18nProvider>
+      </div>
+    )
+
+    const toolbar = slot(container, 'ai-edit-toolbar')
+
+    expect(toolbar).toBeTruthy()
+    expect(container.querySelector('[data-slot="ai-edit-toolbar"]')).toBeNull()
+    expect(toolbar?.parentElement).toBe(container.ownerDocument.body)
   })
 })
